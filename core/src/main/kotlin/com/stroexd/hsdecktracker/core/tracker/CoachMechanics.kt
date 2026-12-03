@@ -1,0 +1,24 @@
+package com.stroexd.hsdecktracker.core.tracker
+
+import com.stroexd.hsdecktracker.core.cards.Card
+import com.stroexd.hsdecktracker.core.cards.CardDatabase
+
+object CoachMechanics {
+    fun secretCandidates(state: TrackerState, db: CardDatabase, allowed: (Card) -> Boolean): List<Card> {
+        if (!state.opponentClass.isPlayable) return emptyList()
+        return db.deckCards.filter { it.isAllowedIn(state.opponentClass) && "SECRET" in it.mechanics && allowed(it) }
+            .distinctBy { it.name }.sortedBy { it.name }
+    }
+
+    fun observedOpponentMechanics(state: TrackerState, db: CardDatabase): Map<String, Int> {
+        val cards = state.opponentCards.mapNotNull(db::byDbfId)
+        return listOf("BATTLECRY", "DEATHRATTLE", "SECRET").associateWith { key ->
+            cards.count { key in it.mechanics }
+        }.filterValues { it > 0 }
+    }
+
+    // Darkmoon C'Thun pieces have distinct IDs. Seen plays are not proof of resolution.
+    private val pieces = setOf("DMF_254t1", "DMF_254t2", "DMF_254t3", "DMF_254t4")
+    fun observedOpponentCthunPieces(state: TrackerState, db: CardDatabase): Int =
+        state.opponentCards.mapNotNull { db.byDbfId(it)?.id }.filter { it in pieces }.distinct().size
+}
