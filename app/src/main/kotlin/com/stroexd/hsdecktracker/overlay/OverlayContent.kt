@@ -159,7 +159,6 @@ internal fun OverlayContent(
                 .collectAsStateWithLifecycle(initialValue = false)
             if (settings.showRecognitionDebug) RecognitionDebugLine(container)
             if (!scanning) CollectionActivityCard(container)
-            if (!scanning) CoachTelemetry(container)
             val current = state
             if (scanning) {
                 CollectionScanPanel(container)
@@ -352,15 +351,3 @@ private fun RecognitionDot(container: AppContainer) {
 }
 
 
-@Composable
-private fun CoachTelemetry(container: AppContainer) {
-    val board by container.coachBoard.collectAsStateWithLifecycle()
-    val b = board ?: return
-    fun mana(m: com.stroexd.hsdecktracker.core.vision.ManaReading?) =
-        m?.let { "${it.available}/${it.maximum}" } ?: "?"
-    Column(Modifier.fillMaxWidth().padding(6.dp)) {
-        Text("AI Coach · OCR", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-        Text("Вы: ♥ ${b.ownHealth ?: "?"}  ◇ ${mana(b.ownMana)}", style = MaterialTheme.typography.labelSmall)
-        Text("Враг: ♥ ${b.enemyHealth ?: "?"}  ◇ ${mana(b.enemyMana)}", style = MaterialTheme.typography.labelSmall)
-    }
-}
