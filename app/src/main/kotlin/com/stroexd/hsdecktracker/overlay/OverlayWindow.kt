@@ -79,6 +79,7 @@ class OverlayWindow(
     private var side = context.appContainer.settings.value.overlaySide
     private var panel = ScreenBox(0, 0, 0, 0)
     private val placement = context.getSharedPreferences("coach_overlay_layout", Context.MODE_PRIVATE)
+    private var layoutLocked by mutableStateOf(true)
     private var custom = placement.getBoolean("custom", false)
     private var desiredX = placement.getFloat("x", 0f)
     private var desiredY = placement.getFloat("y", 0f)
@@ -119,6 +120,11 @@ class OverlayWindow(
                     HsTheme {
                         OverlayContent(
                             panelSize = panelSize,
+                            layoutLocked = layoutLocked,
+                            onLayoutLockedChange = { locked ->
+                                layoutLocked = locked
+                                if (locked) { beginCustomPlacement(); place(); savePlacement() }
+                            },
                             onDrag = { dx, dy -> moveBy(dx, dy) },
                             onDragEnd = { savePlacement() },
                             onResize = { dx, dy -> resizeBy(dx, dy) },
@@ -143,7 +149,7 @@ class OverlayWindow(
         lifecycleScope.launch {
             context.appContainer.settings.settings.map { it.overlaySide }.distinctUntilChanged().collect {
                 side = it
-                if (!custom) place()
+                if (!custom && !layoutLocked) place()
             }
         }
     }
@@ -229,6 +235,7 @@ class OverlayWindow(
     }
 
     private fun resizeBy(dx: Float, dy: Float) {
+        if (layoutLocked) return
         beginCustomPlacement()
         val (w, h) = realDisplaySize(context)
         desiredWidth = (panel.width / density + dx / density)
@@ -244,7 +251,7 @@ class OverlayWindow(
     }
 
     private fun moveBy(dx: Float, dy: Float) {
-        if (view == null) return
+        if (view == null || layoutLocked) return
         beginCustomPlacement()
         desiredX = params.x / density + dx / density
         desiredY = params.y / density + dy / density
