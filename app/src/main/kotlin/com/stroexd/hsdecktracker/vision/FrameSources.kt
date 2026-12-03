@@ -1,6 +1,5 @@
 package com.stroexd.hsdecktracker.vision
 
-import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -12,9 +11,7 @@ import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Handler
 import android.util.DisplayMetrics
-import android.view.Display
 import android.view.WindowManager
-import androidx.annotation.RequiresApi
 import kotlin.math.max
 import kotlin.math.min
 
@@ -167,44 +164,3 @@ class MediaProjectionSource(private val context: Context, private val projection
     }
 }
 
-/** Screenshots through the app's accessibility service: no screen-sharing prompt per session (Android 11+). */
-@RequiresApi(30)
-class AccessibilityScreenshotSource(private val service: AccessibilityService) : FrameSource {
-    private lateinit var handler: Handler
-    private var last: Bitmap? = null
-
-    override fun start(handler: Handler, onStopped: () -> Unit) {
-        this.handler = handler
-    }
-
-    override fun capture(onCapture: (Capture?) -> Unit) {
-        service.takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            { command -> handler.post(command) },
-            object : AccessibilityService.TakeScreenshotCallback {
-                override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                    val buffer = result.hardwareBuffer
-                    val copy = try {
-                        Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.let { hardware ->
-                            hardware.copy(Bitmap.Config.ARGB_8888, false).also { hardware.recycle() }
-                        }
-                    } catch (e: Exception) {
-                        null
-                    } finally {
-                        buffer.close()
-                    }
-                    // The previous screenshot is done with: captures never overlap
-                    last?.recycle()
-                    last = copy
-                    onCapture(copy?.let { Capture(it, it.width, it.height) })
-                }
-
-                override fun onFailure(errorCode: Int) = onCapture(null)
-            },
-        )
-    }
-
-    override fun stop() {
-        last = null
-    }
-}
