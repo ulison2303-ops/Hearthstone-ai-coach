@@ -266,17 +266,22 @@ class AppContainer(context: Context) {
         vision.decisionLog = notes?.let { list -> { note: String -> list += note } }
         val events = vision.onFrame(frame)
         _coachBoard.value = if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) com.stroexd.hsdecktracker.core.vision.CoachBoardReader.read(frame) else if (vision.phase == VisionGameTracker.Phase.PLAYING) _coachBoard.value else null
+        events.forEach { onGameEvent(it) }
         if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) {
+            val tracked = tracker.state.value
             _coachSnapshot.value = CoachSnapshot(
                 capturedAt = frame.timestamp,
                 ownTurn = vision.observedOwnTurn(),
                 board = _coachBoard.value,
                 estimatedHand = vision.estimatedHand(),
+                friendlyDeckRemaining = tracked?.remaining.orEmpty(),
+                opponentPlayedCardIds = tracked?.opponentCards.orEmpty(),
+                opponentClass = tracked?.opponentClass?.name,
+                turnNumber = tracked?.turn,
             )
         } else if (vision.phase != VisionGameTracker.Phase.PLAYING) {
             _coachSnapshot.value = null
         }
-        events.forEach { onGameEvent(it) }
         if (vision.phase == VisionGameTracker.Phase.IDLE || vision.phase == VisionGameTracker.Phase.ENDED) watchMenus(index, frame, notes)
         followClientLanguage(vision.gameLocale)
         frameCount++
