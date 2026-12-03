@@ -59,6 +59,9 @@ import com.stroexd.hsdecktracker.appContainer
 import com.stroexd.hsdecktracker.core.collection.ReceivedStatus
 import com.stroexd.hsdecktracker.core.util.formatNumber
 import com.stroexd.hsdecktracker.core.vision.VisionGameTracker
+import com.stroexd.hsdecktracker.core.vision.CoachSnapshot
+import com.stroexd.hsdecktracker.core.cards.CardDatabase
+import com.stroexd.hsdecktracker.core.tracker.CoachAdvisor
 import com.stroexd.hsdecktracker.ui.label
 import com.stroexd.hsdecktracker.ui.labelRes
 import com.stroexd.hsdecktracker.ui.theme.HsColors
@@ -83,6 +86,7 @@ internal fun OverlayContent(
     val context = LocalContext.current
     val container = remember { context.appContainer }
     val state by container.tracker.state.collectAsStateWithLifecycle()
+    val coachSnapshot by container.coachSnapshot.collectAsStateWithLifecycle()
     val cardState by container.cards.state.collectAsStateWithLifecycle()
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val metaState by container.meta.state.collectAsStateWithLifecycle()
@@ -183,6 +187,7 @@ internal fun OverlayContent(
                 IdleHint(container)
             } else {
                 CoachProgressPanel(container, current, cardState.db)
+                CoachPlayableCardsPanel(coachSnapshot, cardState.db)
                 TrackerPanel(
                     state = current,
                     db = cardState.db,
@@ -397,5 +402,35 @@ private fun CoachProgressPanel(
                 }
             }
         }
+    }
+}
+
+
+/** Compact actionable summary; deliberately omits mana, health and hand-size counters already shown by the game. */
+@Composable
+private fun CoachPlayableCardsPanel(snapshot: CoachSnapshot?, db: CardDatabase) {
+    val options = remember(snapshot, db) {
+        CoachAdvisor.playableCards(snapshot, db, System.currentTimeMillis()).take(3)
+    }
+    if (options.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text("Доступные розыгрыши", style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        options.forEach { option ->
+            Text(
+                "${option.name} · ${option.cost}",
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text("По базовой стоимости; эффекты изменения цены пока не учтены",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+        )
     }
 }
