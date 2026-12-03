@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,6 +70,8 @@ import kotlinx.coroutines.flow.map
 @Composable
 internal fun OverlayContent(
     panelSize: DpSize,
+    layoutLocked: Boolean,
+    onLayoutLockedChange: (Boolean) -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
     onResize: (Float, Float) -> Unit,
@@ -89,10 +92,10 @@ internal fun OverlayContent(
     LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
     val activityId by remember { container.collectionActivity.map { it?.id } }.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(activityId) {
-        if (activityId != null) collapsed = false
+        if (activityId != null && !layoutLocked) collapsed = false
     }
 
-    val dragModifier = Modifier.pointerInput(Unit) {
+    val dragModifier = if (layoutLocked) Modifier else Modifier.pointerInput(layoutLocked) {
         detectDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { change, dragAmount ->
             change.consume()
             onDrag(dragAmount.x, dragAmount.y)
@@ -154,7 +157,13 @@ internal fun OverlayContent(
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close), modifier = Modifier.size(16.dp))
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (layoutLocked) "Фиксация" else "Настройка", style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.weight(1f))
+                Switch(checked = layoutLocked, onCheckedChange = onLayoutLockedChange,
+                    modifier = Modifier.size(44.dp, 36.dp))
+            }
+            if (!layoutLocked) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text("↔  ↕", style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.pointerInput(Unit) {
                         detectDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { change, amount ->
