@@ -123,7 +123,13 @@ class OverlayWindow(
                             layoutLocked = layoutLocked,
                             onLayoutLockedChange = { locked ->
                                 layoutLocked = locked
-                                if (locked) { beginCustomPlacement(); place(); savePlacement() }
+                                beginCustomPlacement()
+                                if (!locked) {
+                                    desiredWidth = desiredWidth.coerceAtLeast(190f)
+                                    desiredHeight = desiredHeight.coerceAtLeast(260f)
+                                }
+                                place()
+                                if (locked) savePlacement()
                             },
                             onDrag = { dx, dy -> moveBy(dx, dy) },
                             onDragEnd = { savePlacement() },
@@ -193,7 +199,9 @@ class OverlayWindow(
         panelSize = DpSize((panel.width / density).dp, (panel.height / density).dp)
         val x = if (!custom && collapsed && side == OverlaySide.RIGHT) panel.right - px(BUBBLE_SIZE.value) else panel.left
         // Display changes also fire for refresh rate switches, so only move when something changed
-        if (x != params.x || panel.top != params.y) {
+        val nextWidth = if (collapsed) WindowManager.LayoutParams.WRAP_CONTENT else panel.width
+        if (x != params.x || panel.top != params.y || params.width != nextWidth) {
+            params.width = nextWidth
             params.x = x
             params.y = panel.top
             view?.takeIf { it.isAttachedToWindow }?.let { windowManager.updateViewLayout(it, params) }
@@ -273,10 +281,10 @@ class OverlayWindow(
     private fun px(dp: Float): Int = (dp * density).toInt()
 
     private companion object {
-        const val MIN_WIDTH_DP = 104f
+        const val MIN_WIDTH_DP = 160f
         const val MAX_WIDTH_DP = 200f
         const val GAP_DP = 4f
         const val MAX_CUSTOM_WIDTH_DP = 600f
-        const val MIN_HEIGHT_DP = 120f
+        const val MIN_HEIGHT_DP = 210f
     }
 }
