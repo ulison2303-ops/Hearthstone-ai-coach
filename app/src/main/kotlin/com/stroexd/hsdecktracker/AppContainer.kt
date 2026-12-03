@@ -29,6 +29,7 @@ import com.stroexd.hsdecktracker.core.tracker.GameEvent
 import com.stroexd.hsdecktracker.core.tracker.TrackerController
 import com.stroexd.hsdecktracker.core.tracker.TrackerState
 import com.stroexd.hsdecktracker.core.vision.CardNameIndex
+import com.stroexd.hsdecktracker.core.vision.CoachSnapshot
 import com.stroexd.hsdecktracker.core.vision.CollectionEvent
 import com.stroexd.hsdecktracker.core.vision.CollectionScanner
 import com.stroexd.hsdecktracker.core.vision.CollectionWatcher
@@ -118,6 +119,9 @@ class AppContainer(context: Context) {
     private val _coachBoard = MutableStateFlow<com.stroexd.hsdecktracker.core.vision.CoachBoardReading?>(null)
     val coachBoard = _coachBoard.asStateFlow()
 
+    private val _coachSnapshot = MutableStateFlow<CoachSnapshot?>(null)
+    val coachSnapshot = _coachSnapshot.asStateFlow()
+
     private val _recognition = MutableStateFlow(RecognitionStatus())
     val recognition: StateFlow<RecognitionStatus> = _recognition.asStateFlow()
 
@@ -206,6 +210,7 @@ class AppContainer(context: Context) {
 
     fun onRecognitionStarted() {
         _coachBoard.value = null
+        _coachSnapshot.value = null
         visionTracker = null
         frameCount = 0
         ocrFrameCount = 0
@@ -215,6 +220,7 @@ class AppContainer(context: Context) {
 
     fun onRecognitionStopped() {
         _coachBoard.value = null
+        _coachSnapshot.value = null
         visionTracker = null
         collectionScanner = null
         _recognition.update { it.copy(active = false, phase = VisionGameTracker.Phase.IDLE, scan = null) }
@@ -222,6 +228,7 @@ class AppContainer(context: Context) {
 
     fun startCollectionScan() {
         _coachBoard.value = null
+        _coachSnapshot.value = null
         collectionScanner = null
         _recognition.update { it.copy(scan = ScanProgress()) }
     }
@@ -259,6 +266,16 @@ class AppContainer(context: Context) {
         vision.decisionLog = notes?.let { list -> { note: String -> list += note } }
         val events = vision.onFrame(frame)
         _coachBoard.value = if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) com.stroexd.hsdecktracker.core.vision.CoachBoardReader.read(frame) else if (vision.phase == VisionGameTracker.Phase.PLAYING) _coachBoard.value else null
+        if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) {
+            _coachSnapshot.value = CoachSnapshot(
+                capturedAt = frame.timestamp,
+                ownTurn = vision.observedOwnTurn(),
+                board = _coachBoard.value,
+                estimatedHand = vision.estimatedHand(),
+            )
+        } else if (vision.phase != VisionGameTracker.Phase.PLAYING) {
+            _coachSnapshot.value = null
+        }
         events.forEach { onGameEvent(it) }
         if (vision.phase == VisionGameTracker.Phase.IDLE || vision.phase == VisionGameTracker.Phase.ENDED) watchMenus(index, frame, notes)
         followClientLanguage(vision.gameLocale)
