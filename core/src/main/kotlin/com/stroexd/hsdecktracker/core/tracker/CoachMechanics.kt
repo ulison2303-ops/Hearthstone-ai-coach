@@ -4,6 +4,10 @@ import com.stroexd.hsdecktracker.core.cards.Card
 import com.stroexd.hsdecktracker.core.cards.CardDatabase
 
 object CoachMechanics {
+    /** null means the active-secret area could not be reliably read. Never show guesses as active secrets. */
+    fun activeSecretCandidates(activeCount: Int?, state: TrackerState, db: CardDatabase, allowed: (Card) -> Boolean): List<Card> =
+        if (activeCount == null || activeCount <= 0) emptyList() else secretCandidates(state, db, allowed)
+
     fun secretCandidates(state: TrackerState, db: CardDatabase, allowed: (Card) -> Boolean): List<Card> {
         if (!state.opponentClass.isPlayable) return emptyList()
         return db.deckCards.filter { it.isAllowedIn(state.opponentClass) && "SECRET" in it.mechanics && allowed(it) }
