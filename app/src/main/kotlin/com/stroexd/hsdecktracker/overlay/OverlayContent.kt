@@ -184,7 +184,8 @@ internal fun OverlayContent(
                 IdleHint(container)
             } else {
                 CoachProgressPanel(container, current, cardState.db)
-                CoachPlayableCardsPanel(coachSnapshot, cardState.db)
+                CoachOpponentHistory(current, cardState.db)
+                CoachDrawOdds(current, cardState.db)
                 TrackerPanel(
                     state = current,
                     db = cardState.db,
@@ -429,5 +430,38 @@ private fun CoachPlayableCardsPanel(snapshot: CoachSnapshot?, db: CardDatabase) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
         )
+    }
+}
+
+
+@Composable
+private fun CoachOpponentHistory(state: com.stroexd.hsdecktracker.core.tracker.TrackerState, db: CardDatabase) {
+    val recent = remember(state.opponentCards, db) {
+        state.opponentCards.groupingBy { it }.eachCount().entries.reversed()
+            .mapNotNull { entry -> db.byDbfId(entry.key)?.let { it.name to entry.value } }.take(5)
+    }
+    if (recent.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Замеченные карты соперника", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        recent.forEach { (name, count) ->
+            Text("$name ×$count", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun CoachDrawOdds(state: com.stroexd.hsdecktracker.core.tracker.TrackerState, db: CardDatabase) {
+    if (state.remainingCount <= 0) return
+    val odds = remember(state.remaining, db) {
+        state.remaining.entries.filter { it.value > 0 }.sortedByDescending { it.value }
+            .mapNotNull { e -> db.byDbfId(e.key)?.let { it.name to state.nextDrawChance(e.key) } }.take(3)
+    }
+    if (odds.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(6.dp)) {
+        Text("Вероятность следующего добора", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        odds.forEach { (name, chance) ->
+            Text(name + " · " + (chance * 100).toInt() + "%", style = MaterialTheme.typography.labelSmall)
+        }
+        Text("По предполагаемой колоде", style = MaterialTheme.typography.labelSmall)
     }
 }
