@@ -78,7 +78,13 @@ class OverlayWindow(
 
     private var side = context.appContainer.settings.value.overlaySide
     private var panel = ScreenBox(0, 0, 0, 0)
-    private var collapsed = false
+    private val placement = context.getSharedPreferences("coach_overlay_layout", Context.MODE_PRIVATE)
+    private var custom = placement.getBoolean("custom", false)
+    private var desiredX = placement.getFloat("x", 0f)
+    private var desiredY = placement.getFloat("y", 0f)
+    private var desiredWidth = placement.getFloat("width", 180f)
+    private var desiredHeight = placement.getFloat("height", 360f)
+    private var collapsed = placement.getBoolean("collapsed", false)
     private var panelSize by mutableStateOf(DpSize.Zero)
 
     private val rotationListener = object : DisplayManager.DisplayListener {
@@ -114,10 +120,13 @@ class OverlayWindow(
                         OverlayContent(
                             panelSize = panelSize,
                             onDrag = { dx, dy -> moveBy(dx, dy) },
-                            onDragEnd = { snapToSide() },
+                            onDragEnd = { savePlacement() },
+                            onResize = { dx, dy -> resizeBy(dx, dy) },
+                            initiallyCollapsed = collapsed,
                             onCollapsedChange = { value ->
                                 collapsed = value
                                 place()
+                                savePlacement()
                             },
                             onClose = onClose,
                             onTextInput = { focusable -> setFocusable(focusable) },
@@ -134,7 +143,7 @@ class OverlayWindow(
         lifecycleScope.launch {
             context.appContainer.settings.settings.map { it.overlaySide }.distinctUntilChanged().collect {
                 side = it
-                place()
+                if (!custom) place()
             }
         }
     }
@@ -145,6 +154,7 @@ class OverlayWindow(
     }
 
     fun destroy() {
+        savePlacement()
         displayManager.unregisterDisplayListener(rotationListener)
         view?.let { runCatching { windowManager.removeView(it) } }
         view = null
@@ -165,8 +175,17 @@ class OverlayWindow(
             cornerRadius = cornerRadius,
             cutouts = cutouts,
         )
+        if (custom) {
+            val w = px(desiredWidth.coerceIn(MIN_WIDTH_DP, MAX_CUSTOM_WIDTH_DP)).coerceAtMost(width).coerceAtLeast(1)
+            val h = px(desiredHeight.coerceAtLeast(MIN_HEIGHT_DP)).coerceAtMost(height).coerceAtLeast(1)
+            val shownW = if (collapsed) px(BUBBLE_SIZE.value) else w
+            val shownH = if (collapsed) px(BUBBLE_SIZE.value) else h
+            val left = px(desiredX).coerceIn(0, (width - shownW).coerceAtLeast(0))
+            val top = px(desiredY).coerceIn(0, (height - shownH).coerceAtLeast(0))
+            panel = ScreenBox(left, top, left + w, top + h)
+        }
         panelSize = DpSize((panel.width / density).dp, (panel.height / density).dp)
-        val x = if (collapsed && side == OverlaySide.RIGHT) panel.right - px(BUBBLE_SIZE.value) else panel.left
+        val x = if (!custom && collapsed && side == OverlaySide.RIGHT) panel.right - px(BUBBLE_SIZE.value) else panel.left
         // Display changes also fire for refresh rate switches, so only move when something changed
         if (x != params.x || panel.top != params.y) {
             params.x = x
@@ -193,13 +212,30 @@ class OverlayWindow(
         return cornerRadius to cutouts
     }
 
-    private fun snapToSide() {
-        val current = view ?: return
-        val nearest = OverlayLayout.nearestSide(params.x + current.width / 2, realDisplaySize(context).first)
-        side = nearest
+    private fun beginCustomPlacement() {
+        if (custom) return
+        custom = true
+        desiredX = params.x / density
+        desiredY = params.y / density
+        desiredWidth = panel.width / density
+        desiredHeight = panel.height / density
+    }
+
+    private fun savePlacement() {
+        placement.edit().putBoolean("custom", custom)
+            .putFloat("x", desiredX).putFloat("y", desiredY)
+            .putFloat("width", desiredWidth).putFloat("height", desiredHeight)
+            .putBoolean("collapsed", collapsed).apply()
+    }
+
+    private fun resizeBy(dx: Float, dy: Float) {
+        beginCustomPlacement()
+        val (w, h) = realDisplaySize(context)
+        desiredWidth = (panel.width / density + dx / density)
+            .coerceIn(MIN_WIDTH_DP, (w / density).coerceAtLeast(MIN_WIDTH_DP).coerceAtMost(MAX_CUSTOM_WIDTH_DP))
+        desiredHeight = (panel.height / density + dy / density)
+            .coerceIn(MIN_HEIGHT_DP, (h / density).coerceAtLeast(MIN_HEIGHT_DP))
         place()
-        val container = context.appContainer
-        container.appScope.launch { container.settings.update { it.copy(overlaySide = nearest) } }
     }
 
     private fun updateBounds() {
@@ -208,11 +244,13 @@ class OverlayWindow(
     }
 
     private fun moveBy(dx: Float, dy: Float) {
-        val current = view ?: return
-        params.x += dx.toInt()
-        params.y += dy.toInt()
-        windowManager.updateViewLayout(current, params)
-        updateBounds()
+        if (view == null) return
+        beginCustomPlacement()
+        desiredX = params.x / density + dx / density
+        desiredY = params.y / density + dy / density
+        place()
+        desiredX = params.x / density
+        desiredY = params.y / density
     }
 
     private fun setFocusable(focusable: Boolean) {
@@ -231,5 +269,7 @@ class OverlayWindow(
         const val MIN_WIDTH_DP = 104f
         const val MAX_WIDTH_DP = 200f
         const val GAP_DP = 4f
+        const val MAX_CUSTOM_WIDTH_DP = 600f
+        const val MIN_HEIGHT_DP = 120f
     }
 }
