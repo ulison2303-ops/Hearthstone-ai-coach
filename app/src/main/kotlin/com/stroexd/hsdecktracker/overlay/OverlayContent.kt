@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,7 +110,7 @@ internal fun OverlayContent(
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.alpha(settings.overlayOpacity).then(dragModifier),
+            modifier = Modifier.alpha(settings.overlayOpacity),
             onClick = { collapsed = false },
         ) {
             Box(Modifier.size(BUBBLE_SIZE), contentAlignment = Alignment.Center) {
@@ -135,46 +135,43 @@ internal fun OverlayContent(
             .alpha(settings.overlayOpacity),
     ) {
         Column {
-            // The header moves the window freely
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .then(dragModifier)
-                    .padding(start = 8.dp),
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 RecognitionDot(container)
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { collapsed = true }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.minimize), modifier = Modifier.size(16.dp))
+                IconButton(onClick = { onLayoutLockedChange(!layoutLocked) }, modifier = Modifier.size(48.dp)) {
+                    Text(if (layoutLocked) "🔒" else "🔓", style = MaterialTheme.typography.titleMedium)
                 }
-                IconButton(onClick = {
-                    val intent = Intent(context, MainActivity::class.java)
-                        .putExtra(MainActivity.EXTRA_OPEN_TRACKER, true)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    context.startActivity(intent)
-                }, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.OpenInFull, contentDescription = stringResource(R.string.open_app), modifier = Modifier.size(14.dp))
-                }
-                IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close), modifier = Modifier.size(16.dp))
+                if (layoutLocked && panelSize.width >= 180.dp) {
+                    IconButton(onClick = { collapsed = true }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.minimize))
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close))
+                    }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (layoutLocked) "Фиксация" else "Настройка", style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.weight(1f))
-                Switch(checked = layoutLocked, onCheckedChange = onLayoutLockedChange,
-                    modifier = Modifier.size(44.dp, 36.dp))
-            }
-            if (!layoutLocked) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text("↔  ↕", style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.pointerInput(Unit) {
+            if (!layoutLocked) {
+                Box(Modifier.fillMaxWidth().height(52.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .then(dragModifier), contentAlignment = Alignment.Center) {
+                    Text("✥  Переместить", style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(52.dp)
+                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .pointerInput(Unit) {
                         detectDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { change, amount ->
                             change.consume()
                             onResize(amount.x, amount.y)
                         }
-                    }.padding(horizontal = 12.dp, vertical = 6.dp))
+                    }, contentAlignment = Alignment.Center) {
+                    Text("↔  Размер", style = MaterialTheme.typography.labelMedium)
+                }
+                Text("Потяни за нужную область", style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(4.dp))
             }
             val scanning by remember { container.recognition.map { it.scan != null }.distinctUntilChanged() }
                 .collectAsStateWithLifecycle(initialValue = false)
