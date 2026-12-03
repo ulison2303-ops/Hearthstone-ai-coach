@@ -56,15 +56,21 @@ class MediaProjectionSource(private val context: Context, private val projection
     private var timeouts = 0
     private var bitmap: Bitmap? = null
     private val timeout = Runnable { onTimeout() }
+    private var contentWasVisible = false
+    private var projectionCallback: MediaProjection.Callback? = null
 
     override fun start(handler: Handler, onStopped: () -> Unit) {
         this.handler = handler
-        projection.registerCallback(
-            object : MediaProjection.Callback() {
-                override fun onStop() = onStopped()
-            },
-            handler,
-        )
+        val callback = object : MediaProjection.Callback() {
+            override fun onStop() = onStopped()
+
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+                if (isVisible) contentWasVisible = true
+                else if (contentWasVisible) onStopped()
+            }
+        }
+        projection.registerCallback(callback, handler)
+        projectionCallback = callback
         val (realWidth, realHeight) = realDisplaySize(context)
         val landscapeWidth = max(realWidth, realHeight)
         val landscapeHeight = min(realWidth, realHeight)
@@ -105,6 +111,8 @@ class MediaProjectionSource(private val context: Context, private val projection
         virtualDisplay = null
         reader = null
         bitmap = null
+        projectionCallback?.let { projection.unregisterCallback(it) }
+        projectionCallback = null
         runCatching { projection.stop() }
     }
 
@@ -114,10 +122,12 @@ class MediaProjectionSource(private val context: Context, private val projection
         if (!reattachWorks && timeouts >= MAX_TIMEOUTS) {
             detachBetweenFrames = false
             virtualDisplay?.surface = reader?.surface
+            pending = null
+            callback(null)
             return
         }
         pending = null
-        virtualDisplay?.surface = null
+        if (detachBetweenFrames) virtualDisplay?.surface = null
         callback(null)
     }
 
@@ -163,4 +173,3 @@ class MediaProjectionSource(private val context: Context, private val projection
         const val MAX_TIMEOUTS = 3
     }
 }
-

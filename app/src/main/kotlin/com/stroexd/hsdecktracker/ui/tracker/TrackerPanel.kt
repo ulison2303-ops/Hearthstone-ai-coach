@@ -96,6 +96,7 @@ fun TrackerPanel(
     onTextInputChange: (Boolean) -> Unit = {},
     decks: List<Deck> = emptyList(),
     onSelectDeck: ((Deck) -> Unit)? = null,
+    deckOnly: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val rowHeight = if (compact) 30.dp else 40.dp
@@ -130,7 +131,14 @@ fun TrackerPanel(
                 SmallIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo)) { onUpdate { it.undoLastDraw() } }
             }
         }
-        TabRow(selectedTabIndex = tab) {
+        if (deckOnly && showOdds && state.deckCards.isNotEmpty()) {
+            Text(
+                stringResource(R.string.coach_deck_odds_hint),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        if (!deckOnly) TabRow(selectedTabIndex = tab) {
             Tab(
                 selected = tab == 0,
                 onClick = { tab = 0 },
@@ -155,7 +163,7 @@ fun TrackerPanel(
             )
         }
         Box(Modifier.weight(1f, fill = !compact)) {
-            if (tab == 0) {
+            if (deckOnly || tab == 0) {
                 DeckTab(state, db, showOdds, rowHeight, onUpdate, decks, onSelectDeck)
             } else {
                 OpponentTab(state, db, predictions, compact, rowHeight, onUpdate, onTextInputChange)

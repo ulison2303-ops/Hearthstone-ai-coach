@@ -2,8 +2,9 @@
 
 package com.stroexd.hsdecktracker.overlay
 
-import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -53,15 +56,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stroexd.hsdecktracker.AppContainer
 import com.stroexd.hsdecktracker.CollectionActivity
-import com.stroexd.hsdecktracker.MainActivity
 import com.stroexd.hsdecktracker.R
 import com.stroexd.hsdecktracker.appContainer
 import com.stroexd.hsdecktracker.core.collection.ReceivedStatus
 import com.stroexd.hsdecktracker.core.util.formatNumber
 import com.stroexd.hsdecktracker.core.vision.VisionGameTracker
-import com.stroexd.hsdecktracker.core.vision.CoachSnapshot
 import com.stroexd.hsdecktracker.core.cards.CardDatabase
-import com.stroexd.hsdecktracker.core.tracker.CoachAdvisor
+import com.stroexd.hsdecktracker.core.tracker.CoachMechanics
+import com.stroexd.hsdecktracker.core.tracker.TrackerState
 import com.stroexd.hsdecktracker.ui.label
 import com.stroexd.hsdecktracker.ui.labelRes
 import com.stroexd.hsdecktracker.ui.theme.HsColors
@@ -72,9 +74,12 @@ import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun OverlayContent(
+    kind: CoachPanel,
     panelSize: DpSize,
+    fixedHeight: Boolean,
     layoutLocked: Boolean,
     onLayoutLockedChange: (Boolean) -> Unit,
+    onAdjustFont: (Float) -> Unit,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
     onResize: (Float, Float) -> Unit,
@@ -86,7 +91,6 @@ internal fun OverlayContent(
     val context = LocalContext.current
     val container = remember { context.appContainer }
     val state by container.tracker.state.collectAsStateWithLifecycle()
-    val coachSnapshot by container.coachSnapshot.collectAsStateWithLifecycle()
     val cardState by container.cards.state.collectAsStateWithLifecycle()
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val metaState by container.meta.state.collectAsStateWithLifecycle()
@@ -96,7 +100,7 @@ internal fun OverlayContent(
     LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
     val activityId by remember { container.collectionActivity.map { it?.id } }.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(activityId) {
-        if (activityId != null && !layoutLocked) collapsed = false
+        if (kind == CoachPanel.DECK && activityId != null) collapsed = false
     }
 
     val dragModifier = if (layoutLocked) Modifier else Modifier.pointerInput(layoutLocked) {
@@ -131,7 +135,7 @@ internal fun OverlayContent(
         shadowElevation = 8.dp,
         modifier = Modifier
             .width(panelSize.width)
-            .heightIn(max = panelSize.height)
+            .then(if (fixedHeight) Modifier.height(panelSize.height) else Modifier.heightIn(max = panelSize.height))
             .alpha(settings.overlayOpacity),
     ) {
         Column {
@@ -140,11 +144,23 @@ internal fun OverlayContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                RecognitionDot(container)
+                if (kind == CoachPanel.DECK && layoutLocked) RecognitionDot(container)
+                else if (kind != CoachPanel.DECK) Text(stringResource(kind.title), style = MaterialTheme.typography.labelLarge)
                 IconButton(onClick = { onLayoutLockedChange(!layoutLocked) }, modifier = Modifier.size(48.dp)) {
-                    Text(if (layoutLocked) "🔒" else "🔓", style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        if (layoutLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                        contentDescription = stringResource(if (layoutLocked) R.string.coach_unlock else R.string.coach_lock),
+                    )
                 }
-                if (layoutLocked && panelSize.width >= 180.dp) {
+                if (!layoutLocked && kind == CoachPanel.DECK) {
+                    IconButton(onClick = { onAdjustFont(-0.1f) }) {
+                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.coach_font_smaller))
+                    }
+                    IconButton(onClick = { onAdjustFont(0.1f) }) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.coach_font_larger))
+                    }
+                }
+                if (layoutLocked && kind == CoachPanel.DECK) {
                     IconButton(onClick = { collapsed = true }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.minimize))
                     }
@@ -157,7 +173,7 @@ internal fun OverlayContent(
                 Box(Modifier.fillMaxWidth().height(52.dp)
                     .background(MaterialTheme.colorScheme.secondaryContainer)
                     .then(dragModifier), contentAlignment = Alignment.Center) {
-                    Text("✥  Переместить", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.coach_move), style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(52.dp)
@@ -168,10 +184,31 @@ internal fun OverlayContent(
                             onResize(amount.x, amount.y)
                         }
                     }, contentAlignment = Alignment.Center) {
-                    Text("↔  Размер", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.coach_resize), style = MaterialTheme.typography.labelMedium)
                 }
-                Text("Потяни за нужную область", style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(4.dp))
+            }
+            if (kind != CoachPanel.DECK) {
+                val current = state
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    if (current != null) {
+                        when (kind) {
+                            CoachPanel.OPPONENT -> {
+                                CoachOpponentHistory(current, cardState.db)
+                                val archetype = remember(current.opponentClass, current.opponentCards, current.format, metaState) {
+                                    container.predictOpponent(current, metaState).firstOrNull()
+                                        ?.takeIf { it.matchedCards >= 2 }?.deck?.archetypeName
+                                }
+                                if (!archetype.isNullOrBlank()) {
+                                    Text(stringResource(R.string.coach_archetype, archetype), Modifier.padding(6.dp),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            CoachPanel.MECHANICS -> CoachProgressPanel(container, current, cardState.db)
+                            else -> Unit
+                        }
+                    }
+                }
+                return@Column
             }
             val scanning by remember { container.recognition.map { it.scan != null }.distinctUntilChanged() }
                 .collectAsStateWithLifecycle(initialValue = false)
@@ -183,17 +220,12 @@ internal fun OverlayContent(
             } else if (current == null) {
                 IdleHint(container)
             } else {
-                CoachProgressPanel(container, current, cardState.db)
-                CoachOpponentHistory(current, cardState.db)
-                CoachDrawOdds(current, cardState.db)
                 TrackerPanel(
                     state = current,
                     db = cardState.db,
-                    predictions = remember(current.opponentClass, current.opponentCards, metaState) {
-                        container.predictOpponent(current, metaState)
-                    },
-                    // The panel is only as wide as the margin beside the board; there the card name needs the room
-                    showOdds = settings.overlayShowOdds && panelSize.width >= ODDS_MIN_WIDTH,
+                    predictions = emptyList(),
+                    showOdds = settings.overlayShowOdds,
+                    deckOnly = true,
                     compact = true,
                     showResultButtons = !settings.autoRecordMatches,
                     onUpdate = { container.tracker.update(it) },
@@ -294,9 +326,6 @@ private fun CollectionActivityCard(container: AppContainer) {
 
 internal val BUBBLE_SIZE = 56.dp
 
-/** Below this the draw chance would take about as much width as the card name itself. */
-private val ODDS_MIN_WIDTH = 168.dp
-
 private val PACK_ORDER = listOf(ReceivedStatus.NEW, ReceivedStatus.DUPLICATE, ReceivedStatus.COPY)
 private const val MAX_ACTIVITY_LINES = 6
 
@@ -377,13 +406,13 @@ private fun RecognitionDot(container: AppContainer) {
 @Composable
 private fun CoachProgressPanel(
     container: AppContainer,
-    state: com.stroexd.hsdecktracker.core.tracker.TrackerState,
-    db: com.stroexd.hsdecktracker.core.cards.CardDatabase,
+    state: TrackerState,
+    db: CardDatabase,
 ) {
     val recognition by container.recognition.collectAsStateWithLifecycle()
     if (!recognition.active || recognition.phase != VisionGameTracker.Phase.PLAYING) return
     val progress = remember(state.opponentCards, db) {
-        com.stroexd.hsdecktracker.core.tracker.CoachMechanics.opponentProgress(state, db)
+        CoachMechanics.opponentProgress(state, db)
     }
     if (progress.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -404,64 +433,17 @@ private fun CoachProgressPanel(
 }
 
 
-/** Compact actionable summary; deliberately omits mana, health and hand-size counters already shown by the game. */
 @Composable
-private fun CoachPlayableCardsPanel(snapshot: CoachSnapshot?, db: CardDatabase) {
-    val options = remember(snapshot, db) {
-        CoachAdvisor.playableCards(snapshot, db, System.currentTimeMillis()).take(3)
-    }
-    if (options.isEmpty()) return
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text("Доступные розыгрыши", style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-        options.forEach { option ->
-            Text(
-                "${option.name} · ${option.cost}",
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text("По базовой стоимости; эффекты изменения цены пока не учтены",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-        )
-    }
-}
-
-
-@Composable
-private fun CoachOpponentHistory(state: com.stroexd.hsdecktracker.core.tracker.TrackerState, db: CardDatabase) {
+private fun CoachOpponentHistory(state: TrackerState, db: CardDatabase) {
     val recent = remember(state.opponentCards, db) {
-        state.opponentCards.groupingBy { it }.eachCount().entries.reversed()
+        state.opponentCards.asReversed().groupingBy { it }.eachCount().entries
             .mapNotNull { entry -> db.byDbfId(entry.key)?.let { it.name to entry.value } }.take(5)
     }
     if (recent.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Замеченные карты соперника", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.coach_observed_cards), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         recent.forEach { (name, count) ->
             Text("$name ×$count", style = MaterialTheme.typography.labelSmall)
         }
-    }
-}
-
-@Composable
-private fun CoachDrawOdds(state: com.stroexd.hsdecktracker.core.tracker.TrackerState, db: CardDatabase) {
-    if (state.remainingCount <= 0) return
-    val odds = remember(state.remaining, db) {
-        state.remaining.entries.filter { it.value > 0 }.sortedByDescending { it.value }
-            .mapNotNull { e -> db.byDbfId(e.key)?.let { it.name to state.nextDrawChance(e.key) } }.take(3)
-    }
-    if (odds.isEmpty()) return
-    Column(Modifier.fillMaxWidth().padding(6.dp)) {
-        Text("Вероятность следующего добора", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        odds.forEach { (name, chance) ->
-            Text(name + " · " + (chance * 100).toInt() + "%", style = MaterialTheme.typography.labelSmall)
-        }
-        Text("По предполагаемой колоде", style = MaterialTheme.typography.labelSmall)
     }
 }

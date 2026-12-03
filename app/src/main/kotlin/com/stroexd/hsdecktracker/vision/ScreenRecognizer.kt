@@ -29,7 +29,7 @@ data class CapturePacing(val intervalMillis: Long, val maxReuseMillis: Long)
 /** Connects a frame source to the app: recognition, diagnostics and the recognition status. */
 fun Context.startScreenRecognition(
     source: FrameSource,
-    maskProvider: () -> Rect?,
+    maskProvider: () -> List<Rect>,
     isActive: () -> Boolean = { true },
     onStopped: () -> Unit = {},
 ): ScreenRecognizer {
@@ -73,7 +73,7 @@ class ScreenRecognizer(
     private val context: Context,
     private val source: FrameSource,
     private val isActive: () -> Boolean,
-    private val maskProvider: () -> Rect?,
+    private val maskProvider: () -> List<Rect>,
     private val cyrillic: () -> Boolean,
     private val pacing: () -> CapturePacing,
     private val onFrame: (frame: OcrFrame, bitmap: Bitmap, reused: Boolean) -> Unit,
@@ -92,6 +92,7 @@ class ScreenRecognizer(
     private val stopped = AtomicBoolean(false)
 
     private var captureStartedAt = 0L
+    private var lastMask = emptyList<Rect>()
     private var lastPrint: IntArray? = null
     private var lastLines: List<OcrLine>? = null
     private var lastOcrAt = 0L
@@ -153,7 +154,7 @@ class ScreenRecognizer(
         val bitmap = capture.bitmap
         val width = capture.width
         val height = capture.height
-        val mask = maskProvider()?.let { scaleMask(it, width, height, realWidth, realHeight) }
+        val mask = maskProvider().map { scaleMask(it, width, height, realWidth, realHeight) }
         val print = try {
             fingerprint(capture, mask)
         } catch (e: Exception) {
@@ -164,10 +165,12 @@ class ScreenRecognizer(
         val previousLines = lastLines
         val previousPrint = lastPrint
         val aspect = width.toFloat() / height
-        if (previousLines != null && previousPrint != null && now - lastOcrAt < pacing().maxReuseMillis && isSimilar(print, previousPrint)) {
+        if (previousLines != null && previousPrint != null && mask == lastMask &&
+            now - lastOcrAt < pacing().maxReuseMillis && isSimilar(print, previousPrint)
+        ) {
             val frame = OcrFrame(System.currentTimeMillis(), previousLines, aspect)
             listenerExecutor.execute {
-                runCatching { onFrame(frame, bitmap, true) }
+                if (!stopped.get()) runCatching { onFrame(frame, bitmap, true) }
                 handler.post { scheduleNext() }
             }
             return
@@ -175,11 +178,12 @@ class ScreenRecognizer(
         if (cyrillic() && !paddleFailed) {
             listenerExecutor.execute {
                 val frame = paddle()?.let { reader -> runCatching { readCyrillic(reader, capture, aspect, mask) }.getOrNull() }
-                if (frame != null) runCatching { onFrame(frame, bitmap, false) }
+                if (frame != null && !stopped.get()) runCatching { onFrame(frame, bitmap, false) }
                 handler.post {
                     if (frame != null) {
                         lastLines = frame.lines
                         lastPrint = print
+                        lastMask = mask
                         lastOcrAt = now
                     }
                     scheduleNext()
@@ -190,10 +194,11 @@ class ScreenRecognizer(
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener(listenerExecutor) { text ->
                 val frame = toFrame(text, width, height, aspect, mask)
-                runCatching { onFrame(frame, bitmap, false) }
+                if (!stopped.get()) runCatching { onFrame(frame, bitmap, false) }
                 handler.post {
                     lastLines = frame.lines
                     lastPrint = print
+                    lastMask = mask
                     lastOcrAt = now
                     scheduleNext()
                 }
@@ -216,19 +221,19 @@ class ScreenRecognizer(
         return paddle
     }
 
-    private fun readCyrillic(reader: PaddleOcr, capture: Capture, aspect: Float, mask: Rect?): OcrFrame {
+    private fun readCyrillic(reader: PaddleOcr, capture: Capture, aspect: Float, mask: List<Rect>): OcrFrame {
         val width = capture.width
         val height = capture.height
         if (pixels.size < width * height) pixels = IntArray(width * height)
         capture.bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
         val lines = reader.read(ArgbImage(pixels, width, height)) { box ->
-            mask != null && mask.intersects(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
+            mask.any { it.intersects(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt()) }
         }
         return OcrFrame(System.currentTimeMillis(), lines, aspect = aspect)
     }
 
     /** Brightness of a coarse grid, the overlay left out: enough to notice whether anything changed. */
-    private fun fingerprint(capture: Capture, mask: Rect?): IntArray {
+    private fun fingerprint(capture: Capture, mask: List<Rect>): IntArray {
         val cellWidth = capture.width / GRID_X
         val cellHeight = capture.height / GRID_Y
         val result = IntArray(GRID_X * GRID_Y)
@@ -237,7 +242,7 @@ class ScreenRecognizer(
                 val index = gy * GRID_X + gx
                 val left = gx * cellWidth
                 val top = gy * cellHeight
-                if (mask != null && mask.intersects(left, top, left + cellWidth, top + cellHeight)) {
+                if (mask.any { it.intersects(left, top, left + cellWidth, top + cellHeight) }) {
                     result[index] = -1
                     continue
                 }
@@ -275,7 +280,7 @@ class ScreenRecognizer(
         )
     }
 
-    private fun toFrame(text: Text, width: Int, height: Int, aspect: Float, mask: Rect?): OcrFrame {
+    private fun toFrame(text: Text, width: Int, height: Int, aspect: Float, mask: List<Rect>): OcrFrame {
         val w = width.toFloat()
         val h = height.toFloat()
         val lines = ArrayList<OcrLine>()
@@ -283,7 +288,7 @@ class ScreenRecognizer(
             for (line in block.lines) {
                 val box = line.boundingBox ?: continue
                 if (box.left >= width) continue
-                if (mask != null && Rect.intersects(mask, box)) continue
+                if (mask.any { Rect.intersects(it, box) }) continue
                 lines += OcrLine(line.text, box.left / w, box.top / h, min(box.right.toFloat(), w) / w, box.bottom / h)
             }
         }

@@ -94,7 +94,7 @@ fun rememberTrackingStarter(launchGame: Boolean = true): () -> Unit {
             OverlayLauncher.startWithCapture(context, result.resultCode, data)
         } else {
             context.toast(context.getString(R.string.capture_denied))
-            OverlayLauncher.start(context)
+            return@rememberLauncherForActivityResult
         }
         if (currentLaunchGame && !OverlayLauncher.launchHearthstone(context)) {
             context.toast(context.getString(R.string.hearthstone_not_installed))

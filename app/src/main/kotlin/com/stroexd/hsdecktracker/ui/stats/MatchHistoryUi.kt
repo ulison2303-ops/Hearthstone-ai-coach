@@ -519,6 +519,9 @@ fun MatchDetailScreen(navController: NavHostController, matchId: String) {
             item {
                 MatchHeaderCard(match, onOpenDeck = deck?.let { d -> { navController.navigate(Routes.deck(d.id)) } })
             }
+            item(key = "training-damage") {
+                androidx.compose.runtime.key(match.id) { TrainingDamagePanel() }
+            }
             if (match.notes.isNotBlank()) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp)) {

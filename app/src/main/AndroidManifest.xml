@@ -11,6 +11,9 @@
     <!-- Launch Hearthstone from the tracker -->
     <queries>
         <package android:name="com.blizzard.wtcg.hearthstone" />
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -49,16 +52,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Deck tracker overlay shown on top of Hearthstone during a game" />
         </service>
-
-    
-        <service
-            android:name=".update.UpdateJob"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <receiver
-            android:name=".update.InstallResultReceiver"
-            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

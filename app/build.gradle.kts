@@ -9,10 +9,11 @@ plugins {
 
 android {
     namespace = "com.stroexd.hsdecktracker"
+    val standaloneCoach = providers.gradleProperty("standaloneCoach").map(String::toBoolean).getOrElse(false)
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.stroexd.hsdecktracker"
+        applicationId = if (standaloneCoach) "com.stroexd.hsdecktracker.coach" else "com.stroexd.hsdecktracker"
         minSdk = 26
         targetSdk = 36
         // Release builds get both from the release workflow (see docs/RELEASING.md)

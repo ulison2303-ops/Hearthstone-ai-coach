@@ -11,7 +11,6 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.IntentCompat
@@ -24,7 +23,7 @@ import com.stroexd.hsdecktracker.vision.startScreenRecognition
 
 /** Tracking through screen sharing, for devices or people without the background tracking service. */
 class OverlayService : Service() {
-    private var overlay: OverlayWindow? = null
+    private var overlay: OverlayPanels? = null
     private var recognizer: ScreenRecognizer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -36,16 +35,15 @@ class OverlayService : Service() {
         }
         val resultCode = intent?.getIntExtra(OverlayLauncher.EXTRA_RESULT_CODE, 0) ?: 0
         val captureData = intent?.let { IntentCompat.getParcelableExtra(it, OverlayLauncher.EXTRA_RESULT_DATA, Intent::class.java) }
-        val capture = resultCode == Activity.RESULT_OK && captureData != null
-        startInForeground(capture || recognizer != null)
+        val capture = captureData?.takeIf { resultCode == Activity.RESULT_OK }
+        startInForeground(capture != null || recognizer != null)
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        val window = overlay ?: OverlayWindow(this, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, onClose = { stopSelf() })
-            .also { overlay = it }
-        window.show()
-        if (capture && captureData != null) startRecognition(resultCode, captureData, window)
+        val window = overlay ?: OverlayPanels(this, onClose = { stopSelf() })
+            .also { overlay = it; it.show() }
+        if (capture != null) startRecognition(resultCode, capture, window)
         return START_NOT_STICKY
     }
 
@@ -83,14 +81,18 @@ class OverlayService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
-    private fun startRecognition(resultCode: Int, data: Intent, window: OverlayWindow) {
-        recognizer?.stop()
+    private fun startRecognition(resultCode: Int, data: Intent, window: OverlayPanels) {
+        if (recognizer != null) return
         val manager = getSystemService(MediaProjectionManager::class.java)
-        val projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull() ?: return
+        val projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
+        if (projection == null) {
+            stopSelf()
+            return
+        }
         recognizer = startScreenRecognition(
             MediaProjectionSource(this, projection),
             maskProvider = { window.bounds },
-            onStopped = { recognizer = null },
+            onStopped = { stopSelf() },
         )
     }
 

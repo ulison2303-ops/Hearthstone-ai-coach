@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">HS Deck Tracker</string>
+    <string name="app_name" translatable="false">Hearthstone AI Coach</string>
     <string name="class_death_knight">Death Knight</string>
     <string name="class_demon_hunter">Demon Hunter</string>
     <string name="class_druid">Druid</string>
@@ -564,4 +564,31 @@
     <string name="updates_channel">Updates</string>
     <string name="update_ready">Update ready</string>
     <string name="update_ready_text">Tap to install version %1$s.</string>
+    <string name="coach_deck">Deck</string>
+    <string name="coach_opponent">Opponent</string>
+    <string name="coach_mechanics">Mechanics</string>
+    <string name="coach_secrets">Secrets</string>
+    <string name="coach_tactics">Tactics</string>
+    <string name="coach_lock">Lock all panels</string>
+    <string name="coach_unlock">Unlock all panels</string>
+    <string name="coach_move">Drag to move</string>
+    <string name="coach_resize">Drag to resize</string>
+    <string name="coach_archetype">Possible archetype: %1$s</string>
+    <string name="coach_observed_cards">Observed cards</string>
+    <string name="coach_font_smaller">Decrease overlay font</string>
+    <string name="coach_font_larger">Increase overlay font</string>
+    <string name="coach_training">Training: direct damage</string>
+    <string name="coach_training_scope">Enter legal plays and damage that can reach the hero. Costs stay fixed. Account for taunts, secrets, and other modifiers before entering your numbers.</string>
+    <string name="coach_training_mana">Available mana</string>
+    <string name="coach_training_target">Enemy health and armor combined</string>
+    <string name="coach_training_attack">Guaranteed attack damage to the hero</string>
+    <string name="coach_training_combo">A card was already played this turn</string>
+    <string name="coach_training_plays">Cost, damage, combo bonus</string>
+    <string name="coach_training_example">One play per line. Example: 2 3 4. Bonus is optional.</string>
+    <string name="coach_training_invalid">Check the entered values.</string>
+    <string name="coach_training_lethal">Lethal with %1$d damage for %2$d mana</string>
+    <string name="coach_training_damage">Up to %1$d damage for %2$d mana</string>
+    <string name="coach_training_order">Play in this order: %1$s</string>
+    <string name="coach_deck_odds_hint">Draw odds assume the tracked deck is correct.</string>
+    <string name="coach_training_read">Read result aloud</string>
 </resources>
