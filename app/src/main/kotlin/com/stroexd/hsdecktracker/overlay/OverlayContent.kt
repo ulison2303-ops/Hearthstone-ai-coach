@@ -71,6 +71,8 @@ internal fun OverlayContent(
     panelSize: DpSize,
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
+    onResize: (Float, Float) -> Unit,
+    initiallyCollapsed: Boolean,
     onCollapsedChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     onTextInput: (Boolean) -> Unit,
@@ -82,11 +84,8 @@ internal fun OverlayContent(
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val metaState by container.meta.state.collectAsStateWithLifecycle()
     val decks by container.decks.decks.collectAsStateWithLifecycle()
-    var collapsed by remember { mutableStateOf(false) }
+    var collapsed by remember { mutableStateOf(initiallyCollapsed) }
 
-    LaunchedEffect(state?.startedAt) {
-        if (state != null) collapsed = false
-    }
     LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
     val activityId by remember { container.collectionActivity.map { it?.id } }.collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(activityId) {
@@ -94,7 +93,7 @@ internal fun OverlayContent(
     }
 
     val dragModifier = Modifier.pointerInput(Unit) {
-        detectDragGestures(onDragEnd = onDragEnd) { change, dragAmount ->
+        detectDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { change, dragAmount ->
             change.consume()
             onDrag(dragAmount.x, dragAmount.y)
         }
@@ -129,7 +128,7 @@ internal fun OverlayContent(
             .alpha(settings.overlayOpacity),
     ) {
         Column {
-            // The whole header is the drag handle; it snaps to the nearer curtain when let go
+            // The header moves the window freely
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -154,6 +153,15 @@ internal fun OverlayContent(
                 IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close), modifier = Modifier.size(16.dp))
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Text("↔  ↕", style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.pointerInput(Unit) {
+                        detectDragGestures(onDragEnd = onDragEnd, onDragCancel = onDragEnd) { change, amount ->
+                            change.consume()
+                            onResize(amount.x, amount.y)
+                        }
+                    }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
             val scanning by remember { container.recognition.map { it.scan != null }.distinctUntilChanged() }
                 .collectAsStateWithLifecycle(initialValue = false)
