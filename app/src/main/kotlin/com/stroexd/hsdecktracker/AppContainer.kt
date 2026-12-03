@@ -115,6 +115,9 @@ class AppContainer(context: Context) {
     private val _collectionActivity = MutableStateFlow<CollectionActivity?>(null)
     val collectionActivity: StateFlow<CollectionActivity?> = _collectionActivity.asStateFlow()
 
+    private val _coachBoard = MutableStateFlow<com.stroexd.hsdecktracker.core.vision.CoachBoardReading?>(null)
+    val coachBoard = _coachBoard.asStateFlow()
+
     private val _recognition = MutableStateFlow(RecognitionStatus())
     val recognition: StateFlow<RecognitionStatus> = _recognition.asStateFlow()
 
@@ -202,6 +205,7 @@ class AppContainer(context: Context) {
     }
 
     fun onRecognitionStarted() {
+        _coachBoard.value = null
         visionTracker = null
         frameCount = 0
         ocrFrameCount = 0
@@ -210,12 +214,14 @@ class AppContainer(context: Context) {
     }
 
     fun onRecognitionStopped() {
+        _coachBoard.value = null
         visionTracker = null
         collectionScanner = null
         _recognition.update { it.copy(active = false, phase = VisionGameTracker.Phase.IDLE, scan = null) }
     }
 
     fun startCollectionScan() {
+        _coachBoard.value = null
         collectionScanner = null
         _recognition.update { it.copy(scan = ScanProgress()) }
     }
@@ -252,6 +258,7 @@ class AppContainer(context: Context) {
         val vision = visionTracker ?: VisionGameTracker(index, contextProvider = ::recognitionContext).also { visionTracker = it }
         vision.decisionLog = notes?.let { list -> { note: String -> list += note } }
         val events = vision.onFrame(frame)
+        _coachBoard.value = if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) com.stroexd.hsdecktracker.core.vision.CoachBoardReader.read(frame) else if (vision.phase == VisionGameTracker.Phase.PLAYING) _coachBoard.value else null
         events.forEach { onGameEvent(it) }
         if (vision.phase == VisionGameTracker.Phase.IDLE || vision.phase == VisionGameTracker.Phase.ENDED) watchMenus(index, frame, notes)
         followClientLanguage(vision.gameLocale)
