@@ -14,6 +14,14 @@ object CoachMechanics {
             .distinctBy { it.name }.sortedBy { it.name }
     }
 
+    data class Progress(val label: String, val observed: Int, val target: Int)
+
+    /** Only positive observations are displayed. These are observed plays, not resolved effects. */
+    fun opponentProgress(state: TrackerState, db: CardDatabase): List<Progress> {
+        val count = observedOpponentCthunPieces(state, db)
+        return if (count > 0) listOf(Progress("К'Тун: замеченные части", count, 4)) else emptyList()
+    }
+
     fun observedOpponentMechanics(state: TrackerState, db: CardDatabase): Map<String, Int> {
         val cards = state.opponentCards.mapNotNull(db::byDbfId)
         return listOf("BATTLECRY", "DEATHRATTLE", "SECRET").associateWith { key ->
