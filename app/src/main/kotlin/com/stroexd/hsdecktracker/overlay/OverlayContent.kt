@@ -165,6 +165,7 @@ internal fun OverlayContent(
             } else if (current == null) {
                 IdleHint(container)
             } else {
+                CoachProgressPanel(container, current, cardState.db)
                 TrackerPanel(
                     state = current,
                     db = cardState.db,
@@ -351,3 +352,33 @@ private fun RecognitionDot(container: AppContainer) {
 }
 
 
+
+
+@Composable
+private fun CoachProgressPanel(
+    container: AppContainer,
+    state: com.stroexd.hsdecktracker.core.tracker.TrackerState,
+    db: com.stroexd.hsdecktracker.core.cards.CardDatabase,
+) {
+    val recognition by container.recognition.collectAsStateWithLifecycle()
+    if (!recognition.active || recognition.phase != VisionGameTracker.Phase.PLAYING) return
+    val progress = remember(state.opponentCards, db) {
+        com.stroexd.hsdecktracker.core.tracker.CoachMechanics.opponentProgress(state, db)
+    }
+    if (progress.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        progress.forEach { item ->
+            Text(item.label + " " + item.observed + "/" + item.target,
+                style = MaterialTheme.typography.labelSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(item.target) { i ->
+                    Box(Modifier.weight(1f).size(5.dp).background(
+                        if (i < item.observed) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        RoundedCornerShape(2.dp)
+                    ))
+                }
+            }
+        }
+    }
+}
