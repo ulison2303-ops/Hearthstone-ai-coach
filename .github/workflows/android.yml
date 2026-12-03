@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main, master, 'claude/**' ]
+    branches: [ main, master, 'claude/**', 'ai-coach/**' ]
   pull_request:
   workflow_dispatch:
 
