@@ -144,6 +144,23 @@ class VisionGameTracker(
 
     private var game = Game(0)
 
+    /** Current hand candidates derived from observed draws and disappearances.
+     * A disappearance is not proof of play; this is an estimate, never a legal-action list.
+     */
+    fun estimatedHand(): List<List<Int>> {
+        if (phase != Phase.PLAYING) return emptyList()
+        return game.drawn.keys.sorted().flatMap { key ->
+            val candidates = ids[key].orEmpty()
+            if (candidates.isEmpty()) emptyList()
+            else List(inHand(key).coerceIn(0, 10)) { candidates.toList() }
+        }
+    }
+
+    /** Null before stable recognition of the turn button. */
+    fun observedOwnTurn(): Boolean? =
+        if (phase == Phase.PLAYING && game.turnCounter > 0) game.turnState else null
+
+
     fun onFrame(frame: OcrFrame): List<GameEvent> {
         val f = classify(frame)
         val now = frame.timestamp
