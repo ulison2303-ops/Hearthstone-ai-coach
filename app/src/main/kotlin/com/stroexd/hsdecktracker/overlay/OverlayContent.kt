@@ -215,6 +215,13 @@ internal fun OverlayContent(
                 }
             } else if (scanning) {
                 CollectionScanPanel(container)
+            } else if (recognition.phase == VisionGameTracker.Phase.MULLIGAN && recognition.openingChoices.isNotEmpty()) {
+                val keep = remember(recognition.openingChoices, cardState.db) {
+                    com.stroexd.hsdecktracker.core.tracker.CoachAdvisor.openingKeep(recognition.openingChoices, cardState.db)
+                }
+                Text(if (keep == null) stringResource(R.string.mulligan_no_pick)
+                    else stringResource(R.string.mulligan_keep, keep.name, keep.cost),
+                    modifier = Modifier.padding(6.dp), style = MaterialTheme.typography.labelMedium)
             } else if (current == null || recognition.phase != VisionGameTracker.Phase.PLAYING) {
                 if (cardState.db.isEmpty) IdleHint(container)
             } else {

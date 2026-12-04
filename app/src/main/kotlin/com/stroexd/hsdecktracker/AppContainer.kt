@@ -62,6 +62,7 @@ data class RecognitionStatus(
     /** Frames that needed text recognition; the others were unchanged and reused the last result. */
     val ocrFrames: Int = 0,
     val turnRecognitionLost: Boolean = false,
+    val openingChoices: List<List<Int>> = emptyList(),
     /** Set while the collection is read from Hearthstone instead of tracking games. */
     val scan: ScanProgress? = null,
 )
@@ -294,10 +295,11 @@ class AppContainer(context: Context) {
         // Every status change redraws the overlay, so publish only what is visible
         val debug = settings.value.showRecognitionDebug
         val current = _recognition.value
-        if (current.phase != vision.phase || current.turnRecognitionLost != vision.turnRecognitionLost ||
+        if (current.openingChoices != vision.openingChoices || current.phase != vision.phase || current.turnRecognitionLost != vision.turnRecognitionLost ||
             debug || frameCount == 1 || frameCount % STATUS_EVERY_FRAMES == 0) {
             _recognition.value = current.copy(
                 phase = vision.phase,
+                openingChoices = vision.openingChoices,
                 recognized = if (debug) vision.lastRecognized.take(8) else emptyList(),
                 frames = frameCount,
                 ocrFrames = ocrFrameCount,

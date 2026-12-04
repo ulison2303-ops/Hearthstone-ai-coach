@@ -13,6 +13,15 @@ data class PlayableCardOption(
 )
 
 object CoachAdvisor {
+    /** Conservative early-board fallback when no matchup-specific mulligan statistics are available. */
+    fun openingKeep(choices: List<List<Int>>, db: CardDatabase): Card? =
+        choices.mapNotNull { ids ->
+            val variants = ids.distinct().map { db.byDbfId(it) }
+            val card = variants.firstOrNull() ?: return@mapNotNull null
+            card.takeIf { variants.all { v -> v?.name == card.name && v.cost == card.cost && v.type == card.type } &&
+                card.cost in 1..3 && card.type in setOf("MINION", "WEAPON") }
+        }.minByOrNull { it.cost }
+
     /**
      * Return cards that are certainly identified and affordable at the currently observed mana.
      * Ambiguous OCR variants, stale frames, unknown mana and opponent turns produce no advice.

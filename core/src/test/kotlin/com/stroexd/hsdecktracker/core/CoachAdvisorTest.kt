@@ -25,6 +25,11 @@ class CoachAdvisorTest {
             estimatedHand = listOf(listOf(1), listOf(2), listOf(3), listOf(4)),
         )
 
+    @Test fun openingKeepUsesOnlyUnambiguousEarlyPlays() {
+        assertEquals(1, CoachAdvisor.openingKeep(listOf(listOf(3), listOf(2), listOf(1)), db)?.dbfId)
+        assertEquals(null, CoachAdvisor.openingKeep(listOf(listOf(1, 4), listOf(2), listOf(4)), db))
+    }
+
     @Test fun onlyShowsIdentifiedAffordableCardsOnOwnTurn() {
         val options = CoachAdvisor.playableCards(snapshot(), db, 10_100L)
         assertEquals(listOf("Three-cost minion", "Two-cost minion"), options.map { it.name })

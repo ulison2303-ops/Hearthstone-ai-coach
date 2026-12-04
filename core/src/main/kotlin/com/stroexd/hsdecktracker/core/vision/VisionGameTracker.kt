@@ -68,6 +68,9 @@ class VisionGameTracker(
     var phase: Phase = Phase.IDLE
         private set
 
+    var openingChoices: List<List<Int>> = emptyList()
+        private set
+
     var lastRecognized: List<String> = emptyList()
         private set
 
@@ -169,6 +172,8 @@ class VisionGameTracker(
 
     fun onFrame(frame: OcrFrame): List<GameEvent> {
         val f = classify(frame)
+        openingChoices = if (f.mulliganSignal && phase != Phase.PLAYING)
+            mulliganCards(f).sortedBy { it.line.centerX }.map { ids[it.key].orEmpty() } else emptyList()
         val now = frame.timestamp
         frameTimestamp = now
         val events = mutableListOf<GameEvent>()

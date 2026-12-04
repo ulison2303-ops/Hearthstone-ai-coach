@@ -605,4 +605,6 @@
     <string name="coach_deck_counts">Decks · You %1$s · Opponent %2$s</string>
     <string name="memory_hand_buff">Blood Tap ×%1$d · affected minions in hand at the time</string>
     <string name="memory_board_buff">Anti-Magic Shell ×%1$d · +1/+1 and Elusive to minions on board at the time</string>
+    <string name="mulligan_keep">Keep: %1$s · early play for %2$d mana</string>
+    <string name="mulligan_no_pick">Mulligan: no early minion or weapon among recognized cards.</string>
 </resources>
