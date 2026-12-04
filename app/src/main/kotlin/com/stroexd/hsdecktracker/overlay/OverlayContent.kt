@@ -4,6 +4,7 @@ package com.stroexd.hsdecktracker.overlay
 
 import android.content.Intent
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -72,7 +73,7 @@ import com.stroexd.hsdecktracker.ui.labelRes
 import com.stroexd.hsdecktracker.ui.message
 import com.stroexd.hsdecktracker.ui.theme.HsColors
 import com.stroexd.hsdecktracker.ui.toast
-import com.stroexd.hsdecktracker.ui.tracker.TrackerPanel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -98,7 +99,6 @@ internal fun OverlayContent(
     val cardState by container.cards.state.collectAsStateWithLifecycle()
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val metaState by container.meta.state.collectAsStateWithLifecycle()
-    val decks by container.decks.decks.collectAsStateWithLifecycle()
     var collapsed by remember { mutableStateOf(initiallyCollapsed) }
 
     LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
@@ -123,7 +123,7 @@ internal fun OverlayContent(
         ) {
             Box(Modifier.size(BUBBLE_SIZE), contentAlignment = Alignment.Center) {
                 Text(
-                    state?.remainingCount?.takeIf { state?.deckCards?.isNotEmpty() == true }?.toString() ?: "HS",
+                    "HS",
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -139,17 +139,25 @@ internal fun OverlayContent(
         shadowElevation = 8.dp,
         modifier = Modifier
             .width(panelSize.width)
-            .then(if (fixedHeight) Modifier.height(panelSize.height) else Modifier.heightIn(max = panelSize.height))
+            .then(if (fixedHeight && !layoutLocked) Modifier.height(panelSize.height) else Modifier.heightIn(max = panelSize.height))
             .alpha(settings.overlayOpacity),
     ) {
         Column {
+            var controls by remember { mutableStateOf(false) }
+            if (layoutLocked) {
+                Row(Modifier.fillMaxWidth().clickable { controls = !controls }.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RecognitionDot(container)
+                    Text(stringResource(R.string.coach_opponent), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            if (controls || !layoutLocked)
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                if (kind == CoachPanel.DECK && layoutLocked) RecognitionDot(container)
-                else if (kind != CoachPanel.DECK) Text(stringResource(kind.title), style = MaterialTheme.typography.labelLarge)
+                if (kind != CoachPanel.DECK) Text(stringResource(kind.title), style = MaterialTheme.typography.labelLarge)
                 IconButton(onClick = { onLayoutLockedChange(!layoutLocked) }, modifier = Modifier.size(48.dp)) {
                     Icon(
                         if (layoutLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
@@ -191,33 +199,9 @@ internal fun OverlayContent(
                     Text(stringResource(R.string.coach_resize), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            if (kind != CoachPanel.DECK) {
-                val current = state
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    if (current != null) {
-                        when (kind) {
-                            CoachPanel.OPPONENT -> {
-                                CoachOpponentHistory(current, cardState.db)
-                                val archetype = remember(current.opponentClass, current.opponentCards, current.format, metaState) {
-                                    container.predictOpponent(current, metaState).firstOrNull()
-                                        ?.takeIf { it.matchedCards >= 2 }?.deck?.archetypeName
-                                }
-                                if (!archetype.isNullOrBlank()) {
-                                    Text(stringResource(R.string.coach_archetype, archetype), Modifier.padding(6.dp),
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                            CoachPanel.MECHANICS -> CoachProgressPanel(container, current, cardState.db)
-                            else -> Unit
-                        }
-                    }
-                }
-                return@Column
-            }
             val scanning by remember { container.recognition.map { it.scan != null }.distinctUntilChanged() }
                 .collectAsStateWithLifecycle(initialValue = false)
             if (settings.showRecognitionDebug) RecognitionDebugLine(container)
-            if (!scanning) CollectionActivityCard(container)
             val recognition by container.recognition.collectAsStateWithLifecycle()
             val current = state
             if (!recognition.active) {
@@ -231,29 +215,41 @@ internal fun OverlayContent(
                 }
             } else if (scanning) {
                 CollectionScanPanel(container)
-            } else if (current == null) {
-                IdleHint(container)
+            } else if (current == null || recognition.phase != VisionGameTracker.Phase.PLAYING) {
+                if (cardState.db.isEmpty) IdleHint(container)
             } else {
-                if (recognition.turnRecognitionLost) {
-                    Text(stringResource(R.string.coach_turn_not_visible), Modifier.padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.labelSmall, color = HsColors.Warning)
+                val last = current.opponentCards.lastOrNull()?.let(cardState.db::byDbfId)
+                val archetype = remember(current.opponentCards, current.opponentClass, current.format, metaState) {
+                    val predictions = container.predictOpponent(current, metaState)
+                    val best = predictions.firstOrNull()
+                    best?.deck?.archetypeName?.takeIf { name ->
+                        best.matchedCards >= 2 && best.matchedCards == best.seenCards &&
+                            predictions.filter { it.matchedCards == best.matchedCards }.all { it.deck.archetypeName == name }
+                    }
                 }
-                TrackerPanel(
-                    state = current,
-                    db = cardState.db,
-                    predictions = emptyList(),
-                    showOdds = settings.overlayShowOdds,
-                    deckOnly = true,
-                    turnRecognitionLost = recognition.turnRecognitionLost,
-                    compact = true,
-                    showResultButtons = !settings.autoRecordMatches,
-                    onUpdate = { container.tracker.update(it) },
-                    onFinish = { result -> container.finishGame(result) },
-                    onNewGame = { container.tracker.newGame() },
-                    onTextInputChange = onTextInput,
-                    decks = decks,
-                    onSelectDeck = { container.selectDeckForCurrentGame(it) },
-                )
+                val snapshot by container.coachSnapshot.collectAsStateWithLifecycle()
+                var fresh by remember(snapshot) { mutableStateOf(snapshot?.isFresh(System.currentTimeMillis()) == true) }
+                LaunchedEffect(snapshot) {
+                    val stamp = snapshot?.capturedAt ?: return@LaunchedEffect
+                    delay((stamp + 2501L - System.currentTimeMillis()).coerceAtLeast(0))
+                    fresh = false
+                }
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
+                    if (archetype != null) Text(stringResource(R.string.coach_archetype, archetype), style = MaterialTheme.typography.labelSmall)
+                    if (last != null) {
+                        Text(stringResource(R.string.coach_last_enemy, last.name), style = MaterialTheme.typography.labelMedium)
+                        if (fresh && snapshot?.ownTurn == true && !recognition.turnRecognitionLost) {
+                            val hint = when {
+                                "DEATHRATTLE" in last.mechanics -> R.string.coach_tip_deathrattle
+                                "DIVINE_SHIELD" in last.mechanics -> R.string.coach_tip_shield
+                                "TAUNT" in last.mechanics -> R.string.coach_tip_taunt
+                                else -> null
+                            }
+                            if (hint != null) Text(stringResource(hint), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (recognition.turnRecognitionLost) Text(stringResource(R.string.coach_turn_not_visible), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

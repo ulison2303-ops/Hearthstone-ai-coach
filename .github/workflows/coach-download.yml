@@ -30,7 +30,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Test and build tablet package
-        run: ./gradlew --no-daemon :core:test :app:assembleRelease -PstandaloneCoach=true -PversionCode=10502 -PversionName=1.5.2-tablet
+        run: ./gradlew --no-daemon :core:test :app:assembleRelease -PstandaloneCoach=true -PversionCode=10503 -PversionName=1.5.3-tablet
 
       - name: Verify APK
         run: |

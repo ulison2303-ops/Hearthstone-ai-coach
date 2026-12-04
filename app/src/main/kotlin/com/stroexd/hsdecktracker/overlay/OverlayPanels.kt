@@ -39,49 +39,16 @@ internal class OverlayLayoutState(context: Context) {
 }
 
 internal class OverlayPanels(context: Context, onClose: () -> Unit) {
-    private val container = context.appContainer
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val layout = OverlayLayoutState(context)
-    private var relevant = emptySet<CoachPanel>()
-    private val windows = CoachPanel.entries.associateWith { kind ->
-        OverlayWindow(context, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, onClose, kind, layout) { locked ->
-            layout.locked = locked
-            windowsLockChanged()
-        }
+    private val window: OverlayWindow = OverlayWindow(context, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        onClose, CoachPanel.DECK, layout, ::setLocked)
+
+    private fun setLocked(value: Boolean) {
+        layout.locked = value
+        window.onLockChanged()
     }
 
-    val bounds: List<Rect> get() = windows.values.mapNotNull { it.bounds }
-
-    fun show() {
-        updateVisibility()
-        scope.launch {
-            combine(container.tracker.state, container.recognition, container.cards.state) { state, recognition, cards ->
-                buildSet {
-                    if (state != null && recognition.active && recognition.phase == VisionGameTracker.Phase.PLAYING) {
-                        if (state.opponentCards.any { cards.db.byDbfId(it) != null }) add(CoachPanel.OPPONENT)
-                        if (CoachMechanics.observedOpponentCthunPieces(state, cards.db) > 0) add(CoachPanel.MECHANICS)
-                    }
-                }
-            }.collect {
-                relevant = it
-                updateVisibility()
-            }
-        }
-    }
-
-    private fun windowsLockChanged() {
-        windows.values.forEach { it.onLockChanged() }
-        updateVisibility()
-    }
-
-    private fun updateVisibility() {
-        windows.forEach { (kind, window) ->
-            if (kind == CoachPanel.DECK || !layout.locked || kind in relevant) window.show() else window.hide()
-        }
-    }
-
-    fun destroy() {
-        scope.cancel()
-        windows.values.forEach { it.destroy() }
-    }
+    val bounds: List<Rect> get() = listOfNotNull(window.bounds)
+    fun show() = window.show()
+    fun destroy() = window.destroy()
 }

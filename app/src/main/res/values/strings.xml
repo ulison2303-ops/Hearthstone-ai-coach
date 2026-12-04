@@ -598,4 +598,8 @@
     <string name="coach_waiting_game">Frames received: %1$d. Waiting for the game screen.</string>
     <string name="coach_turn_not_visible">Turn button not visible</string>
     <string name="coach_unknown_turn_status">%1$d/%2$d · turn ?</string>
+    <string name="coach_last_enemy">Opponent played: %1$s</string>
+    <string name="coach_tip_deathrattle">Check the Deathrattle effect before trading.</string>
+    <string name="coach_tip_shield">If the shield is still up, break it with a small hit first.</string>
+    <string name="coach_tip_taunt">If Taunt is still active, account for it when choosing an attack target.</string>
 </resources>

@@ -45,4 +45,8 @@
     <string name="retry">Повторить загрузку</string>
     <string name="coach_turn_not_visible">Не вижу кнопку хода</string>
     <string name="coach_unknown_turn_status">%1$d/%2$d · ход ?</string>
+    <string name="coach_last_enemy">Соперник сыграл: %1$s</string>
+    <string name="coach_tip_deathrattle">Перед разменом проверь эффект предсмертного хрипа.</string>
+    <string name="coach_tip_shield">Если щит ещё на месте, сначала сними его малым уроном.</string>
+    <string name="coach_tip_taunt">Если провокация ещё действует, учти её при выборе цели атаки.</string>
 </resources>
