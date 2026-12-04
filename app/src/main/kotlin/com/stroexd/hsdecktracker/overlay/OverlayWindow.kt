@@ -161,8 +161,8 @@ internal class OverlayWindow(
     }
 
     fun onLockChanged() {
-        if (layoutLocked) savePlacement()
         place()
+        if (layoutLocked) savePlacement()
     }
 
     fun hide() {
@@ -182,12 +182,13 @@ internal class OverlayWindow(
     private fun place() {
         val (width, height) = realDisplaySize(context)
         val (cornerRadius, cutouts) = screenEdges()
-        panel = OverlayLayout.sidePanel(
+        panel = OverlayLayout.deckPanel(
             width,
             height,
             side,
             minWidth = px(MIN_WIDTH_DP),
             maxWidth = px(MAX_WIDTH_DP),
+            tabletWidth = px(260f),
             gap = px(GAP_DP),
             cornerRadius = cornerRadius,
             cutouts = cutouts,
@@ -215,6 +216,20 @@ internal class OverlayWindow(
             val h = px(230f).coerceAtMost(height)
             val y = panel.top.coerceAtMost(height - h)
             panel = ScreenBox(panel.left, y, panel.right, y + h)
+        }
+        if (layoutLocked) {
+            val shown = if (collapsed) {
+                val left = if (!custom && side == OverlaySide.RIGHT) panel.right - px(BUBBLE_SIZE.value) else panel.left
+                ScreenBox(left, panel.top, left + px(BUBBLE_SIZE.value), panel.top + px(BUBBLE_SIZE.value))
+            } else panel
+            val safe = OverlayLayout.keepTurnButtonClear(shown, width, height, px(GAP_DP))
+            if (safe != shown) {
+                panel = if (collapsed) panel.copy(top = safe.top, bottom = safe.top + panel.height) else safe
+                if (custom) {
+                    desiredY = panel.top / density
+                    if (!collapsed) desiredHeight = panel.height / density
+                }
+            }
         }
         panelSize = DpSize((panel.width / density).dp, (panel.height / density).dp)
         val x = if (!custom && collapsed && side == OverlaySide.RIGHT) panel.right - px(BUBBLE_SIZE.value) else panel.left

@@ -144,6 +144,11 @@ class VisionGameTracker(
 
     private var game = Game(0)
     private var verticalPlayerLabels = false
+    private var frameTimestamp = 0L
+    private var lastTurnSeen: Long? = null
+
+    val turnRecognitionLost: Boolean
+        get() = phase == Phase.PLAYING && frameTimestamp - (lastTurnSeen ?: game.startedAt) > 15_000L
 
     /** Current hand candidates derived from observed draws and disappearances.
      * A disappearance is not proof of play; this is an estimate, never a legal-action list.
@@ -159,12 +164,13 @@ class VisionGameTracker(
 
     /** Null before stable recognition of the turn button. */
     fun observedOwnTurn(): Boolean? =
-        if (phase == Phase.PLAYING && game.turnCounter > 0) game.turnState else null
+        if (phase == Phase.PLAYING && game.turnCounter > 0 && !turnRecognitionLost) game.turnState else null
 
 
     fun onFrame(frame: OcrFrame): List<GameEvent> {
         val f = classify(frame)
         val now = frame.timestamp
+        frameTimestamp = now
         val events = mutableListOf<GameEvent>()
         buttonHistory.addLast(f.turn != null)
         if (buttonHistory.size > BUTTON_WINDOW) buttonHistory.removeFirst()
@@ -346,6 +352,7 @@ class VisionGameTracker(
     private fun startGame(events: MutableList<GameEvent>, now: Long) {
         events += GameEvent.GameStarted
         game = Game(now)
+        lastTurnSeen = null
         lastActivity = now
     }
 
@@ -427,6 +434,7 @@ class VisionGameTracker(
     }
 
     private fun onPlayingFrame(f: FrameInfo, now: Long, events: MutableList<GameEvent>) {
+        if (f.turn != null) lastTurnSeen = now
         if (game.turnCounter <= 2) updateClasses(f, events)
         if (f.coin && !game.turnOrderKnown) {
             game.turnOrderKnown = true
@@ -494,7 +502,7 @@ class VisionGameTracker(
             game.handMisses.remove(key)
         }
         detectPlayedCards(hand, handCounts, now)
-        if (game.turnState == false || f.choice) return
+        if (game.turnState == false || f.choice || turnRecognitionLost) return
         for (card in f.cards) {
             if (!ScreenRegions.isDrawPopup(card.line)) continue
             val last = game.popupLastSeen.put(card.key, now)
@@ -527,7 +535,7 @@ class VisionGameTracker(
     }
 
     private fun handleOpponent(f: FrameInfo, now: Long, events: MutableList<GameEvent>) {
-        if (game.turnState != false || f.choice) return
+        if (game.turnState != false || f.choice || turnRecognitionLost) return
         // While the player inspects the hand, related cards may pop up on the left: only trust cards flying in
         val inspectingHand = f.cards.count { ScreenRegions.isHandZoomRow(it.line) } >= 2
         for (card in f.cards) {

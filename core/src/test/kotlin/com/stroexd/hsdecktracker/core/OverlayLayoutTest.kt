@@ -61,4 +61,29 @@ class OverlayLayoutTest {
         assertEquals(OverlaySide.LEFT, OverlayLayout.nearestSide(300, 2142))
         assertEquals(OverlaySide.RIGHT, OverlayLayout.nearestSide(1500, 2142))
     }
+
+    @Test
+    fun tabletDeckAndSavedTallPanelLeaveTheTurnButtonReadable() {
+        // Landscape proportions from the tablet screenshot. No side curtain is available.
+        for ((width, height) in listOf(1996 to 1248, 2880 to 1800, 1920 to 1080)) {
+            val box = OverlayLayout.deckPanel(width, height, OverlaySide.RIGHT,
+                minWidth = 230, maxWidth = 290, tabletWidth = 375, gap = 8, cornerRadius = 30)
+            assertEquals(375, box.width)
+            assertTrue(box.top >= 30)
+            assertTrue(box.bottom < height * 0.4f)
+            assertTrue(!box.intersects(OverlayLayout.turnButton(width, height)))
+            val old = ScreenBox((width * .874f).toInt(), 40, width - 30, height - 100)
+            val corrected = OverlayLayout.keepTurnButtonClear(old, width, height, 8)
+            assertTrue(!corrected.intersects(OverlayLayout.turnButton(width, height)))
+            assertEquals(corrected, OverlayLayout.keepTurnButtonClear(corrected, width, height, 8))
+        }
+    }
+
+    @Test
+    fun safeCustomPlacementAndWidePhoneCurtainArePreserved() {
+        val custom = ScreenBox(20, 200, 300, 900)
+        assertEquals(custom, OverlayLayout.keepTurnButtonClear(custom, 1996, 1248, 8))
+        assertEquals(panel(OverlaySide.RIGHT), OverlayLayout.deckPanel(2142, 960, OverlaySide.RIGHT,
+            minWidth = 230, maxWidth = 480, tabletWidth = 375, gap = 8))
+    }
 }

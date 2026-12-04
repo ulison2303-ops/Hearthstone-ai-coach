@@ -97,6 +97,7 @@ fun TrackerPanel(
     decks: List<Deck> = emptyList(),
     onSelectDeck: ((Deck) -> Unit)? = null,
     deckOnly: Boolean = false,
+    turnRecognitionLost: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val rowHeight = if (compact) 30.dp else 40.dp
@@ -112,7 +113,9 @@ fun TrackerPanel(
                 )
                 Text(
                     listOfNotNull(
-                        if (compact) {
+                        if (turnRecognitionLost) {
+                            stringResource(R.string.coach_unknown_turn_status, state.remainingCount, state.initialCount)
+                        } else if (compact) {
                             stringResource(R.string.tracker_status_short, state.remainingCount, state.initialCount, state.turn)
                         } else {
                             stringResource(R.string.tracker_status, state.remainingCount, state.initialCount, state.turn)

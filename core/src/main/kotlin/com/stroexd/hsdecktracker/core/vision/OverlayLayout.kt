@@ -7,6 +7,8 @@ import kotlin.math.min
 data class ScreenBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
+    fun intersects(other: ScreenBox): Boolean =
+        left < other.right && right > other.left && top < other.bottom && bottom > other.top
 }
 
 enum class OverlaySide { LEFT, RIGHT }
@@ -22,6 +24,37 @@ object OverlayLayout {
 
     /** Hearthstone's options button and battery indicator sit at the top of the right curtain. */
     private const val OPTIONS_BUTTON = 0.1f
+
+    /** The full turn-button OCR region, including a margin for the frame around its text. */
+    fun turnButton(screenWidth: Int, screenHeight: Int): ScreenBox {
+        val aspect = screenWidth.toFloat() / screenHeight
+        fun x(boardX: Float) = ((0.5f + (boardX - 0.5f) * ScreenRegions.REFERENCE_ASPECT / aspect) * screenWidth)
+            .toInt().coerceIn(0, screenWidth)
+        return ScreenBox(x(0.71f), (screenHeight * 0.40f).toInt(), x(0.91f), (screenHeight * 0.60f).toInt())
+    }
+
+    /** Tablets have no empty side curtain. Use a wider, scrollable panel above the turn button. */
+    fun deckPanel(screenWidth: Int, screenHeight: Int, side: OverlaySide, minWidth: Int,
+                  maxWidth: Int, tabletWidth: Int, gap: Int, cornerRadius: Int = 0,
+                  cutouts: List<ScreenBox> = emptyList()): ScreenBox {
+        val original = sidePanel(screenWidth, screenHeight, side, minWidth, maxWidth, gap, cornerRadius, cutouts)
+        val curtain = (screenWidth - BOARD_ASPECT * screenHeight) / 2
+        if (curtain >= minWidth + 2 * gap || screenWidth <= screenHeight) return original
+        val width = tabletWidth.coerceIn(original.width, (screenWidth - 2 * gap).coerceAtLeast(original.width))
+        val left = if (side == OverlaySide.RIGHT) original.right - width else original.left
+        return keepTurnButtonClear(original.copy(left = left, right = left + width), screenWidth, screenHeight, gap)
+    }
+
+    /** Applied on locking as well as startup, so a saved old layout cannot hide turn changes. */
+    fun keepTurnButtonClear(box: ScreenBox, screenWidth: Int, screenHeight: Int, gap: Int): ScreenBox {
+        if (screenWidth <= screenHeight) return box
+        val button = turnButton(screenWidth, screenHeight)
+        if (!box.intersects(button)) return box
+        // Keep the existing top inset (camera/rounded corner) when there is usable room above the button.
+        val top = if (button.top - gap - box.top >= screenHeight * 0.15f) box.top else gap
+        val height = min(box.height, (button.top - gap - top).coerceAtLeast(1))
+        return box.copy(top = top, bottom = top + height)
+    }
 
     fun sidePanel(
         screenWidth: Int,

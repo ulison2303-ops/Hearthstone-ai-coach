@@ -24,7 +24,7 @@
     <string name="coach_training_lethal">Летал при уроне %1$d за %2$d маны</string>
     <string name="coach_training_damage">До %1$d урона за %2$d маны</string>
     <string name="coach_training_order">Порядок розыгрышей по номерам строк: %1$s</string>
-    <string name="coach_deck_odds_hint">Шансы добора рассчитаны по отслеживаемой колоде.</string>
+    <string name="coach_deck_odds_hint">Оценка добора</string>
     <string name="phase_idle">Ожидание партии</string>
     <string name="detecting_deck">Определение колоды…</string>
     <string name="recognition_status_off">Распознавание выключено</string>
@@ -43,4 +43,6 @@
     <string name="coach_waiting_game">Получено кадров: %1$d. Ожидаем игровой экран.</string>
     <string name="loading_cards">Загружаем базу карт…</string>
     <string name="retry">Повторить загрузку</string>
+    <string name="coach_turn_not_visible">Не вижу кнопку хода</string>
+    <string name="coach_unknown_turn_status">%1$d/%2$d · ход ?</string>
 </resources>

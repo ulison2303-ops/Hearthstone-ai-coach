@@ -13,7 +13,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = if (standaloneCoach) "com.stroexd.hsdecktracker.coach" else "com.stroexd.hsdecktracker"
+        applicationId = if (standaloneCoach) "com.stroexd.hsdecktracker.coach.tablet" else "com.stroexd.hsdecktracker"
         minSdk = 26
         targetSdk = 36
         // Release builds get both from the release workflow (see docs/RELEASING.md)

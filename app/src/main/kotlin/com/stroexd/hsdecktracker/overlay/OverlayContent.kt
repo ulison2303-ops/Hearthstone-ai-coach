@@ -234,12 +234,17 @@ internal fun OverlayContent(
             } else if (current == null) {
                 IdleHint(container)
             } else {
+                if (recognition.turnRecognitionLost) {
+                    Text(stringResource(R.string.coach_turn_not_visible), Modifier.padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.labelSmall, color = HsColors.Warning)
+                }
                 TrackerPanel(
                     state = current,
                     db = cardState.db,
                     predictions = emptyList(),
                     showOdds = settings.overlayShowOdds,
                     deckOnly = true,
+                    turnRecognitionLost = recognition.turnRecognitionLost,
                     compact = true,
                     showResultButtons = !settings.autoRecordMatches,
                     onUpdate = { container.tracker.update(it) },
@@ -403,6 +408,7 @@ private fun RecognitionDot(container: AppContainer) {
     val recognition by container.recognition.collectAsStateWithLifecycle()
     val color = when {
         !recognition.active -> MaterialTheme.colorScheme.outline
+        recognition.turnRecognitionLost -> HsColors.Warning
         recognition.phase == VisionGameTracker.Phase.PLAYING || recognition.phase == VisionGameTracker.Phase.MULLIGAN -> HsColors.Win
         else -> HsColors.Warning
     }
