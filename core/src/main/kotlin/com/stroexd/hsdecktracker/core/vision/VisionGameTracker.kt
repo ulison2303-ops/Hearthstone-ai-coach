@@ -143,6 +143,7 @@ class VisionGameTracker(
     }
 
     private var game = Game(0)
+    private var verticalPlayerLabels = false
 
     /** Current hand candidates derived from observed draws and disappearances.
      * A disappearance is not proof of play; this is an estimate, never a legal-action list.
@@ -214,13 +215,16 @@ class VisionGameTracker(
 
     private fun classify(frame: OcrFrame): FrameInfo {
         // Tablet labels run vertically along the left edge.
-        val verticalLabels = frame.lines.any {
+        val observedVerticalLabels = frame.lines.any {
             it.centerX < 0.2f && it.centerY < 0.15f &&
                 UiKeywords.heroClass(CardNameIndex.normalize(it.text)) != null
         } && frame.lines.any {
             it.centerX < 0.5f && it.centerY > 0.8f &&
                 UiKeywords.heroClass(CardNameIndex.normalize(it.text)) != null
         }
+        if (phase == Phase.IDLE || phase == Phase.ENDED) verticalPlayerLabels = observedVerticalLabels
+        else if (observedVerticalLabels) verticalPlayerLabels = true
+        val verticalLabels = verticalPlayerLabels
         val lines = frame.lines.map { ScreenRegions.toBoard(it, frame.aspect) }
         var mulliganSignal = false
         var turn: Boolean? = null

@@ -21,6 +21,11 @@ class TabletIntroTest {
             OcrLine("РЫШАРЬ СМЕРТИ", 0.0636f, 0.8643f, 0.1505f, 0.8795f),
             OcrLine("РЫЦАРЬ СМЕРТИ", 0.2406f, 0.9725f, 0.3782f, 0.9938f),
         ), aspect = 1.6f))
+        val partial = tracker.onFrame(OcrFrame(1_500, listOf(
+            OcrLine("РЫЦАРЬ СМЕРТИ", 0.2406f, 0.9725f, 0.3782f, 0.9938f),
+        ), aspect = 1.6f))
+        assertTrue(partial.filterIsInstance<GameEvent.ClassDetected>().isEmpty(),
+            "A missing label must not swap the players")
         assertEquals(VisionGameTracker.Phase.MULLIGAN, tracker.phase)
         assertTrue(GameEvent.GameStarted in events)
         assertEquals(listOf(GameEvent.ClassDetected(false, HsClass.PRIEST),
