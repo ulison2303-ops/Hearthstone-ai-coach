@@ -54,4 +54,5 @@
     <string name="memory_board_buff">Панцирь ×%1$d · +1/+1 и неуловимость существам на столе при розыгрыше</string>
     <string name="mulligan_keep">Оставить: %1$s · ранний ход за %2$d маны</string>
     <string name="mulligan_no_pick">Муллиган: среди распознанных карт нет раннего существа или оружия.</string>
+    <string name="last_deck_reading">%1$d (было)</string>
 </resources>

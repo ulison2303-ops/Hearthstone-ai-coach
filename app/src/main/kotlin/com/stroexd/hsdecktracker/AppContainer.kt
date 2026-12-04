@@ -118,6 +118,8 @@ class AppContainer(context: Context) {
     private val _collectionActivity = MutableStateFlow<CollectionActivity?>(null)
     val collectionActivity: StateFlow<CollectionActivity?> = _collectionActivity.asStateFlow()
 
+    private val _lastEnemyDeck = MutableStateFlow<Int?>(null)
+    val lastEnemyDeck = _lastEnemyDeck.asStateFlow()
     private val _coachBoard = MutableStateFlow<com.stroexd.hsdecktracker.core.vision.CoachBoardReading?>(null)
     val coachBoard = _coachBoard.asStateFlow()
 
@@ -211,6 +213,7 @@ class AppContainer(context: Context) {
     }
 
     fun onRecognitionStarted() {
+        _lastEnemyDeck.value = null
         _coachBoard.value = null
         _coachSnapshot.value = null
         visionTracker = null
@@ -221,6 +224,7 @@ class AppContainer(context: Context) {
     }
 
     fun onRecognitionStopped() {
+        _lastEnemyDeck.value = null
         _coachBoard.value = null
         _coachSnapshot.value = null
         visionTracker = null
@@ -229,6 +233,7 @@ class AppContainer(context: Context) {
     }
 
     fun startCollectionScan() {
+        _lastEnemyDeck.value = null
         _coachBoard.value = null
         _coachSnapshot.value = null
         collectionScanner = null
@@ -274,6 +279,8 @@ class AppContainer(context: Context) {
         vision.decisionLog = notes?.let { list -> { note: String -> list += note } }
         val events = vision.onFrame(frame)
         _coachBoard.value = if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) com.stroexd.hsdecktracker.core.vision.CoachBoardReader.read(frame) else if (vision.phase == VisionGameTracker.Phase.PLAYING) _coachBoard.value else null
+        if (vision.phase != VisionGameTracker.Phase.PLAYING || GameEvent.GameStarted in events) _lastEnemyDeck.value = null
+        _coachBoard.value?.enemyDeckCount?.let { _lastEnemyDeck.value = it }
         events.forEach { onGameEvent(it) }
         if (vision.phase == VisionGameTracker.Phase.PLAYING && !reused) {
             val tracked = tracker.state.value

@@ -245,7 +245,11 @@ internal fun OverlayContent(
                     val board = snapshot?.board?.takeIf { fresh }
                     val ownCount = board?.friendlyDeckCount?.toString()
                         ?: current.remainingCount.takeIf { current.initialCount > 0 }?.let { "≈$it" } ?: "?"
-                    Text(stringResource(R.string.coach_deck_counts, ownCount, board?.enemyDeckCount?.toString() ?: "?"),
+                    val lastEnemyDeck by container.lastEnemyDeck.collectAsStateWithLifecycle()
+                    val enemyCount = board?.enemyDeckCount?.toString() ?: lastEnemyDeck?.let {
+                        stringResource(R.string.last_deck_reading, it)
+                    } ?: "?"
+                    Text(stringResource(R.string.coach_deck_counts, ownCount, enemyCount),
                         style = MaterialTheme.typography.labelSmall)
                     val buffs = remember(current.opponentCards, cardState.db) {
                         current.opponentCards.mapNotNull { cardState.db.byDbfId(it)?.name }
