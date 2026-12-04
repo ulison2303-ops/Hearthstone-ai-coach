@@ -17,6 +17,15 @@ class CoachBoardReaderTest {
         assertEquals(40,b.ownHealth)
         assertEquals(30,b.enemyHealth)
     }
+    @Test fun readsExplicitDeckCountsOnly() {
+        val board = CoachBoardReader.read(OcrFrame(1L, listOf(
+            line("В вашей колоде осталось 19 карт", .6f, .8f),
+            line("В колоде соперника: 22 карты", .6f, .2f),
+            line("30", .6f, .1f)
+        ), 1.6f))
+        assertEquals(19, board.friendlyDeckCount)
+        assertEquals(22, board.enemyDeckCount)
+    }
     @Test fun rejectsAmbiguity() {
         val b=CoachBoardReader.read(OcrFrame(2L,listOf(
             line("9/2",.67f,.92f),line("40",.54f,.83f),line("2",.55f,.84f)

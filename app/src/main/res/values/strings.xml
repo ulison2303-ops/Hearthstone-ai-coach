@@ -602,4 +602,5 @@
     <string name="coach_tip_deathrattle">Check the Deathrattle effect before trading.</string>
     <string name="coach_tip_shield">If the shield is still up, break it with a small hit first.</string>
     <string name="coach_tip_taunt">If Taunt is still active, account for it when choosing an attack target.</string>
+    <string name="coach_deck_counts">Decks · You %1$s · Opponent %2$s</string>
 </resources>

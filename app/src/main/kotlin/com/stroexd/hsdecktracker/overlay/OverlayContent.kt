@@ -235,6 +235,11 @@ internal fun OverlayContent(
                     fresh = false
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
+                    val board = snapshot?.board?.takeIf { fresh }
+                    val ownCount = board?.friendlyDeckCount?.toString()
+                        ?: current.remainingCount.takeIf { current.initialCount > 0 }?.let { "≈$it" } ?: "?"
+                    Text(stringResource(R.string.coach_deck_counts, ownCount, board?.enemyDeckCount?.toString() ?: "?"),
+                        style = MaterialTheme.typography.labelSmall)
                     if (archetype != null) Text(stringResource(R.string.coach_archetype, archetype), style = MaterialTheme.typography.labelSmall)
                     if (last != null) {
                         Text(stringResource(R.string.coach_last_enemy, last.name), style = MaterialTheme.typography.labelMedium)

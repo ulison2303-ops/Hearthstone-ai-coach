@@ -10,6 +10,8 @@ data class CoachBoardReading(
     val enemyMana: ManaReading?,
     val ownHealth: Int?,
     val enemyHealth: Int?,
+    val friendlyDeckCount: Int? = null,
+    val enemyDeckCount: Int? = null,
 )
 
 object CoachBoardReader {
@@ -29,6 +31,12 @@ object CoachBoardReader {
             val s = it.text.trim()
             if (numberPattern.matches(s)) s.toInt().takeIf { n -> n in 1..999 } else null
         }.distinct().singleOrNull()
+        // A tooltip can reveal the actual count despite extra draws, shuffles or a nonstandard deck size.
+        fun deckCount(label: String): Int? {
+            val pattern = Regex("""$label\s*[:—-]?\s*(?:остал(?:ось|ась|ись)\s+)?(\d{1,2})\s*(?:карт(?:а|ы)?[.!]?)?$""", RegexOption.IGNORE_CASE)
+            return frame.lines.mapNotNull { pattern.matchEntire(it.text.trim())?.groupValues?.get(1)?.toIntOrNull() }
+                .distinct().singleOrNull()
+        }
         // Relative coordinates on the initial 1536 x 960 landscape sample.
         return CoachBoardReading(
             frame.timestamp,
@@ -36,6 +44,8 @@ object CoachBoardReader {
             mana(region(.59f, .025f, .72f, .11f)),
             health(region(.51f, .79f, .57f, .86f)),
             health(region(.51f, .21f, .57f, .28f)),
+            deckCount("(?:в вашей колоде|в колоде игрока)"),
+            deckCount("(?:во? вражеской колоде|в колоде (?:противника|соперника))"),
         )
     }
 }
