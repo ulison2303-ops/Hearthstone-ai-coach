@@ -20,7 +20,7 @@ class CoachBoardReaderTest {
     @Test fun readsExplicitDeckCountsOnly() {
         val board = CoachBoardReader.read(OcrFrame(1L, listOf(
             line("В вашей колоде осталось 19 карт", .6f, .8f),
-            line("В колоде соперника: 22 карты", .6f, .2f),
+            line("В колоде вашего противника", .7f, .35f), line("22 карты.", .7f, .375f),
             line("30", .6f, .1f)
         ), 1.6f))
         assertEquals(19, board.friendlyDeckCount)

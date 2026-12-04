@@ -34,7 +34,12 @@ object CoachBoardReader {
         // A tooltip can reveal the actual count despite extra draws, shuffles or a nonstandard deck size.
         fun deckCount(label: String): Int? {
             val pattern = Regex("""$label\s*[:—-]?\s*(?:остал(?:ось|ась|ись)\s+)?(\d{1,2})\s*(?:карт(?:а|ы)?[.!]?)?$""", RegexOption.IGNORE_CASE)
-            return frame.lines.mapNotNull { pattern.matchEntire(it.text.trim())?.groupValues?.get(1)?.toIntOrNull() }
+            val candidates = frame.lines.flatMap { first ->
+                val following = frame.lines.filter { it !== first && it.top - first.bottom in -0.003f..0.03f &&
+                    kotlin.math.abs(it.left - first.left) < 0.025f }
+                listOf(first.text) + following.map { first.text + " " + it.text }
+            }
+            return candidates.mapNotNull { pattern.matchEntire(it.trim())?.groupValues?.get(1)?.toIntOrNull() }
                 .distinct().singleOrNull()
         }
         // Relative coordinates on the initial 1536 x 960 landscape sample.
@@ -45,7 +50,7 @@ object CoachBoardReader {
             health(region(.51f, .79f, .57f, .86f)),
             health(region(.51f, .21f, .57f, .28f)),
             deckCount("(?:в вашей колоде|в колоде игрока)"),
-            deckCount("(?:во? вражеской колоде|в колоде (?:противника|соперника))"),
+            deckCount("(?:во? вражеской колоде|в колоде (?:вашего )?(?:противника|соперника))"),
         )
     }
 }

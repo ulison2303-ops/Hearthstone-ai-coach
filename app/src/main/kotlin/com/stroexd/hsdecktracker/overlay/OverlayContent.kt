@@ -240,6 +240,14 @@ internal fun OverlayContent(
                         ?: current.remainingCount.takeIf { current.initialCount > 0 }?.let { "≈$it" } ?: "?"
                     Text(stringResource(R.string.coach_deck_counts, ownCount, board?.enemyDeckCount?.toString() ?: "?"),
                         style = MaterialTheme.typography.labelSmall)
+                    val buffs = remember(current.opponentCards, cardState.db) {
+                        current.opponentCards.mapNotNull { cardState.db.byDbfId(it)?.name }
+                            .groupingBy { it.lowercase(java.util.Locale.ROOT) }.eachCount()
+                    }
+                    val handBuffs = (buffs["кровоотвод"] ?: 0) + (buffs["blood tap"] ?: 0)
+                    val boardBuffs = (buffs["антимагический панцирь"] ?: 0) + (buffs["anti-magic shell"] ?: 0)
+                    if (handBuffs > 0) Text(stringResource(R.string.memory_hand_buff, handBuffs), style = MaterialTheme.typography.labelSmall)
+                    if (boardBuffs > 0) Text(stringResource(R.string.memory_board_buff, boardBuffs), style = MaterialTheme.typography.labelSmall)
                     if (archetype != null) Text(stringResource(R.string.coach_archetype, archetype), style = MaterialTheme.typography.labelSmall)
                     if (last != null) {
                         Text(stringResource(R.string.coach_last_enemy, last.name), style = MaterialTheme.typography.labelMedium)

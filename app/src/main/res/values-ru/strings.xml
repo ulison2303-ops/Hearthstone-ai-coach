@@ -50,4 +50,6 @@
     <string name="coach_tip_shield">Если щит ещё на месте, сначала сними его малым уроном.</string>
     <string name="coach_tip_taunt">Если провокация ещё действует, учти её при выборе цели атаки.</string>
     <string name="coach_deck_counts">В колоде · Вы %1$s · Соперник %2$s</string>
+    <string name="memory_hand_buff">Кровоотвод ×%1$d · усиливал существ в руке на момент розыгрыша</string>
+    <string name="memory_board_buff">Панцирь ×%1$d · +1/+1 и неуловимость существам на столе при розыгрыше</string>
 </resources>

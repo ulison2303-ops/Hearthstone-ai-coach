@@ -603,4 +603,6 @@
     <string name="coach_tip_shield">If the shield is still up, break it with a small hit first.</string>
     <string name="coach_tip_taunt">If Taunt is still active, account for it when choosing an attack target.</string>
     <string name="coach_deck_counts">Decks · You %1$s · Opponent %2$s</string>
+    <string name="memory_hand_buff">Blood Tap ×%1$d · affected minions in hand at the time</string>
+    <string name="memory_board_buff">Anti-Magic Shell ×%1$d · +1/+1 and Elusive to minions on board at the time</string>
 </resources>
