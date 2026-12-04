@@ -2,6 +2,8 @@
 
 package com.stroexd.hsdecktracker.overlay
 
+import android.content.Intent
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.stroexd.hsdecktracker.MainActivity
 import com.stroexd.hsdecktracker.AppContainer
 import com.stroexd.hsdecktracker.CollectionActivity
 import com.stroexd.hsdecktracker.R
@@ -66,6 +69,7 @@ import com.stroexd.hsdecktracker.core.tracker.CoachMechanics
 import com.stroexd.hsdecktracker.core.tracker.TrackerState
 import com.stroexd.hsdecktracker.ui.label
 import com.stroexd.hsdecktracker.ui.labelRes
+import com.stroexd.hsdecktracker.ui.message
 import com.stroexd.hsdecktracker.ui.theme.HsColors
 import com.stroexd.hsdecktracker.ui.toast
 import com.stroexd.hsdecktracker.ui.tracker.TrackerPanel
@@ -214,8 +218,18 @@ internal fun OverlayContent(
                 .collectAsStateWithLifecycle(initialValue = false)
             if (settings.showRecognitionDebug) RecognitionDebugLine(container)
             if (!scanning) CollectionActivityCard(container)
+            val recognition by container.recognition.collectAsStateWithLifecycle()
             val current = state
-            if (scanning) {
+            if (!recognition.active) {
+                Column(Modifier.padding(8.dp)) {
+                    Text(stringResource(R.string.coach_capture_stopped), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = {
+                        context.startActivity(Intent(context, MainActivity::class.java)
+                            .setAction(MainActivity.ACTION_PLAY)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    }) { Text(stringResource(R.string.coach_capture_resume)) }
+                }
+            } else if (scanning) {
                 CollectionScanPanel(container)
             } else if (current == null) {
                 IdleHint(container)
@@ -368,20 +382,21 @@ private fun CollectionScanPanel(container: AppContainer) {
 @Composable
 private fun IdleHint(container: AppContainer) {
     val recognition by container.recognition.collectAsStateWithLifecycle()
-    val matches by container.matches.matches.collectAsStateWithLifecycle()
-    val last = matches.maxByOrNull { it.timestamp }?.takeIf { System.currentTimeMillis() - it.timestamp < RECENT_GAME_MS }
-    Text(
-        when {
-            last != null -> stringResource(R.string.last_game_saved, last.result.label(), last.opponentClass.label())
-            recognition.active -> stringResource(R.string.phase_idle)
-            else -> stringResource(R.string.recognition_status_off)
-        },
-        style = MaterialTheme.typography.bodySmall,
-        modifier = Modifier.padding(10.dp),
-    )
+    val cards by container.cards.state.collectAsStateWithLifecycle()
+    Column(Modifier.padding(10.dp)) {
+        val message = when {
+            cards.db.isEmpty && cards.loading -> stringResource(R.string.loading_cards)
+            cards.db.isEmpty && cards.error != null -> cards.error!!.message()
+            cards.db.isEmpty -> stringResource(R.string.coach_cards_missing)
+            recognition.frames == 0 -> stringResource(R.string.coach_waiting_frames)
+            else -> stringResource(R.string.coach_waiting_game, recognition.frames)
+        }
+        Text(message, style = MaterialTheme.typography.bodySmall)
+        if (cards.db.isEmpty && !cards.loading) {
+            TextButton(onClick = { container.refreshCards() }) { Text(stringResource(R.string.retry)) }
+        }
+    }
 }
-
-private const val RECENT_GAME_MS = 30 * 60_000L
 
 @Composable
 private fun RecognitionDot(container: AppContainer) {

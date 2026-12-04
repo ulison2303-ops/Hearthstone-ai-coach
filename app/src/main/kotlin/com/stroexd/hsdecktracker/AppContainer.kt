@@ -257,7 +257,13 @@ class AppContainer(context: Context) {
 
     /** Always called from the same background thread. */
     fun onScreenFrame(frame: OcrFrame, notes: MutableList<String>? = null, reused: Boolean = false): List<GameEvent> {
-        val index = currentNameIndex() ?: return emptyList()
+        frameCount++
+        if (!reused) ocrFrameCount++
+        val index = currentNameIndex()
+        if (index == null) {
+            _recognition.update { it.copy(frames = frameCount, ocrFrames = ocrFrameCount) }
+            return emptyList()
+        }
         if (_recognition.value.scan != null) {
             scanFrame(index, frame, notes)
             return emptyList()
@@ -284,12 +290,10 @@ class AppContainer(context: Context) {
         }
         if (vision.phase == VisionGameTracker.Phase.IDLE || vision.phase == VisionGameTracker.Phase.ENDED) watchMenus(index, frame, notes)
         followClientLanguage(vision.gameLocale)
-        frameCount++
-        if (!reused) ocrFrameCount++
         // Every status change redraws the overlay, so publish only what is visible
         val debug = settings.value.showRecognitionDebug
         val current = _recognition.value
-        if (current.phase != vision.phase || debug || frameCount % STATUS_EVERY_FRAMES == 0) {
+        if (current.phase != vision.phase || debug || frameCount == 1 || frameCount % STATUS_EVERY_FRAMES == 0) {
             _recognition.value = current.copy(
                 phase = vision.phase,
                 recognized = if (debug) vision.lastRecognized.take(8) else emptyList(),

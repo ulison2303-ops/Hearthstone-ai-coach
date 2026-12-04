@@ -36,4 +36,11 @@
     <string name="close">Закрыть</string>
     <string name="stop">Остановить</string>
     <string name="coach_training_read">Озвучить результат</string>
+    <string name="coach_capture_stopped">Захват экрана остановлен. Возобновите его для распознавания игры.</string>
+    <string name="coach_capture_resume">Возобновить захват</string>
+    <string name="coach_cards_missing">База карт недоступна. Загрузите её для распознавания карт.</string>
+    <string name="coach_waiting_frames">Ожидаем кадры экрана. В диалоге захвата Android выберите Hearthstone.</string>
+    <string name="coach_waiting_game">Получено кадров: %1$d. Ожидаем игровой экран.</string>
+    <string name="loading_cards">Загружаем базу карт…</string>
+    <string name="retry">Повторить загрузку</string>
 </resources>

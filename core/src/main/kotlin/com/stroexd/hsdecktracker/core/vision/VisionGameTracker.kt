@@ -213,6 +213,14 @@ class VisionGameTracker(
     }
 
     private fun classify(frame: OcrFrame): FrameInfo {
+        // Tablet labels run vertically along the left edge.
+        val verticalLabels = frame.lines.any {
+            it.centerX < 0.2f && it.centerY < 0.15f &&
+                UiKeywords.heroClass(CardNameIndex.normalize(it.text)) != null
+        } && frame.lines.any {
+            it.centerX < 0.5f && it.centerY > 0.8f &&
+                UiKeywords.heroClass(CardNameIndex.normalize(it.text)) != null
+        }
         val lines = frame.lines.map { ScreenRegions.toBoard(it, frame.aspect) }
         var mulliganSignal = false
         var turn: Boolean? = null
@@ -260,10 +268,16 @@ class VisionGameTracker(
                 if (line.centerX >= 0.5f || ScreenRegions.isHand(line)) coin = true
                 continue
             }
-            if (ScreenRegions.isPlayerLabel(line)) {
+            val tabletOpponentLabel = verticalLabels && line.centerX < 0.3f && line.centerY < 0.15f
+            val tabletFriendlyLabel = verticalLabels && line.centerX < 0.5f && line.centerY > 0.8f
+            if (tabletOpponentLabel || tabletFriendlyLabel || (!verticalLabels && ScreenRegions.isPlayerLabel(line))) {
                 val cls = UiKeywords.heroClass(normalized)
                 if (cls != null) {
-                    if (line.centerX < 0.5f) opponent = cls else friendly = cls
+                    if (tabletFriendlyLabel || (!verticalLabels && line.centerX >= 0.5f)) {
+                        friendly = cls
+                    } else {
+                        opponent = cls
+                    }
                     labels += line
                     continue
                 }

@@ -591,4 +591,9 @@
     <string name="coach_training_order">Play in this order: %1$s</string>
     <string name="coach_deck_odds_hint">Draw odds assume the tracked deck is correct.</string>
     <string name="coach_training_read">Read result aloud</string>
+    <string name="coach_capture_stopped">Screen capture has stopped. Resume it to recognize the game.</string>
+    <string name="coach_capture_resume">Resume capture</string>
+    <string name="coach_cards_missing">Card database is unavailable. Download it to recognize cards.</string>
+    <string name="coach_waiting_frames">Waiting for screen frames. In the Android capture dialog, select Hearthstone.</string>
+    <string name="coach_waiting_game">Frames received: %1$d. Waiting for the game screen.</string>
 </resources>

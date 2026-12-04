@@ -1,12 +1,15 @@
-name: Publish tested Coach APK
+name: Build and publish Coach tablet APK
 
 on:
   push:
     branches: ['ai-coach/initial-audit']
-    paths: ['.github/workflows/coach-download.yml']
+    paths:
+      - 'app/**'
+      - 'core/**'
+      - 'gradle/**'
+      - '.github/workflows/coach-download.yml'
 
 permissions:
-  actions: read
   contents: write
 
 concurrency: coach-download
@@ -14,38 +17,52 @@ concurrency: coach-download
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_RUN: '47160945904'
-      SOURCE_SHA: b48e0c04e6b856a2392fc2fbfda4803f8ab2eaf6
-      RELEASE_TAG: coach-preview-b48e0c0
     steps:
-      - name: Check tested source
-        run: |
-          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" > run.json
-          jq -e --arg sha "$SOURCE_SHA" '.conclusion == "success" and .head_sha == $sha and .head_branch == "ai-coach/initial-audit"' run.json
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Download verified build
+      - name: Test and build tablet package
+        run: ./gradlew --no-daemon :core:test :app:assembleRelease -PstandaloneCoach=true -PversionCode=10501 -PversionName=1.5.1-tablet
+
+      - name: Verify APK
         run: |
-          gh run download "$SOURCE_RUN" --repo "$GH_REPO" --name hs-deck-tracker-apk --dir apk
-          test -f apk/app-release.apk
-          mv apk/app-release.apk Hearthstone-AI-Coach.apk
+          apk=app/build/outputs/apk/release/app-release.apk
+          python3 scripts/check_16kb_alignment.py "$apk"
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
+          "$apksigner" verify --verbose --print-certs "$apk"
+          cp "$apk" Hearthstone-AI-Coach.apk
           sha256sum Hearthstone-AI-Coach.apk > SHA256SUMS.txt
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coach-tablet-test-reports
+          path: core/build/reports/tests/
 
       - name: Publish direct download
         run: |
+          tag="coach-tablet-${GITHUB_SHA:0:7}"
           cat > notes.txt <<'NOTES'
-          Сборка для проверки на Android-планшете из рабочей ветки ai-coach/initial-audit.
-
-          Скачайте Hearthstone-AI-Coach.apk и откройте его на планшете. Это APK успешной сборки GitHub Actions 47160945904. Он использует исходный пакет com.stroexd.hsdecktracker и тестовую подпись CI. При обновлении ранее установленного приложения подпись должна совпадать.
-
-          Прошли 106 тестов ядра, release-сборка и проверка выравнивания нативных библиотек на 16 КБ. Работа этой версии на физическом планшете ещё требует проверки. Полное распознавание стола, активные секреты и живые тактические подсказки остаются в разработке.
+          Сборка для проверки на Android-планшете.
+          
+          Исправлено определение классов игроков по вертикальным подписям на планшете. Добавлен тест по OCR-координатам из реальной записи. Оверлей показывает отсутствие базы карт, ожидание кадров и остановку захвата с кнопкой возобновления.
+          
+          Пакет com.stroexd.hsdecktracker.coach устанавливается отдельно от исходного HS Deck Tracker. Это тестовая сборка с подписью CI. Для обновлений потребуется совпадающая подпись. Перед установкой поверх уже имеющегося пакета проверьте совместимость подписи, сохраняйте данные прежней установки.
+          
+          Полное распознавание стола, активные секреты и живые тактические подсказки остаются в разработке. Работа этой версии на физическом планшете ещё требует проверки.
           NOTES
-          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern Hearthstone-AI-Coach.apk --dir existing
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release download "$tag" --repo "$GH_REPO" --pattern Hearthstone-AI-Coach.apk --dir existing
             cmp Hearthstone-AI-Coach.apk existing/Hearthstone-AI-Coach.apk
           else
-            gh release create "$RELEASE_TAG" Hearthstone-AI-Coach.apk SHA256SUMS.txt --repo "$GH_REPO" --target "$SOURCE_SHA" --title 'Hearthstone AI Coach — APK для проверки' --notes-file notes.txt --prerelease --latest=false
+            gh release create "$tag" Hearthstone-AI-Coach.apk SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title 'Hearthstone AI Coach 1.5.1 — исправление для планшета' --notes-file notes.txt --prerelease --latest=false
           fi

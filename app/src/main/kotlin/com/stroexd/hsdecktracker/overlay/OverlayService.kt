@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -25,6 +27,8 @@ import com.stroexd.hsdecktracker.vision.startScreenRecognition
 class OverlayService : Service() {
     private var overlay: OverlayPanels? = null
     private var recognizer: ScreenRecognizer? = null
+    private var destroyed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -86,17 +90,26 @@ class OverlayService : Service() {
         val manager = getSystemService(MediaProjectionManager::class.java)
         val projection = runCatching { manager.getMediaProjection(resultCode, data) }.getOrNull()
         if (projection == null) {
-            stopSelf()
+            startInForeground(false)
             return
         }
         recognizer = startScreenRecognition(
             MediaProjectionSource(this, projection),
             maskProvider = { window.bounds },
-            onStopped = { stopSelf() },
+            onStopped = {
+                mainHandler.post {
+                    if (!destroyed) {
+                        recognizer = null
+                        startInForeground(false)
+                    }
+                }
+            },
         )
     }
 
     override fun onDestroy() {
+        destroyed = true
+        mainHandler.removeCallbacksAndMessages(null)
         recognizer?.stop()
         recognizer = null
         overlay?.destroy()
